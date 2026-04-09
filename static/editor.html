@@ -1,0 +1,1949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIMBA - Professional Image Editor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <!-- Include GeoTIFF.js for advanced TIFF parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/geotiff@2.0.7/dist/geotiff.min.js"></script>
+    <!-- Include Leaflet CSS and JS for interactive map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js" crossorigin=""></script>
+
+    <style>
+        /* Base Variables and Styles */
+        :root {
+            --bg-dark: #121212;
+            --panel-bg: #1e1e1e;
+            --border-color: #333;
+            --accent-color: #007bff; /* A standard blue for accents */
+            --text-light: #e0e0e0;
+            --text-muted: #aaaaaa;
+            --highlight-color: #00aaff;
+            --selection-border: #ffeb3b; /* Yellow for selection */
+            --selection-bg: rgba(255, 235, 59, 0.2);
+            --button-primary: linear-gradient(145deg, #007bff, #0056b3);
+            --button-secondary: linear-gradient(145deg, #6c757d, #545b62);
+            --button-danger: linear-gradient(145deg, #dc3545, #bd2130);
+            --button-success: linear-gradient(145deg, #28a745, #1e7e34);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Roboto', sans-serif;
+            color: var(--text-light);
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* App Container - main layout using grid */
+        .app-container {
+            display: grid;
+            grid-template-areas:
+                "header header"
+                "sidebar main"
+                "footer footer";
+            grid-template-columns: 280px 1fr; /* Sidebar fixed width, main content flexible */
+            grid-template-rows: auto 1fr auto; /* Header and footer auto-height, main content takes remaining space */
+            height: 100vh;
+            width: 100vw;
+            background-color: var(--bg-dark);
+        }
+
+        .header {
+            grid-area: header;
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .header h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8em;
+            color: var(--highlight-color);
+            text-shadow: 0 0 8px rgba(0, 238, 255, 0.5);
+            margin: 0;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 15px;
+        }
+
+        .header-actions button {
+            background: var(--button-primary);
+            color: #fff;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95em;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(0, 123, 255, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header-actions button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                120deg,
+                transparent,
+                rgba(255, 255, 255, 0.2),
+                transparent
+            );
+            transition: 0.5s;
+        }
+
+        .header-actions button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 123, 255, 0.4);
+        }
+
+        .header-actions button:hover::before {
+            left: 100%;
+        }
+
+        .header-actions button i {
+            font-size: 1.1em;
+            transition: transform 0.3s ease;
+        }
+
+        .header-actions button:hover i {
+            transform: scale(1.1);
+        }
+
+        /* Specific button styles */
+        #uploadNewImageButton {
+            background: linear-gradient(145deg, #28a745, #1e7e34);
+            box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+        }
+
+        #uploadNewImageButton:hover {
+            box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+        }
+
+        #saveButton {
+            background: linear-gradient(145deg, #007bff, #0056b3);
+            box-shadow: 0 4px 15px rgba(0, 123, 255, 0.3);
+        }
+
+        #saveButton:hover {
+            box-shadow: 0 6px 20px rgba(0, 123, 255, 0.4);
+        }
+
+        #toggleMapButton {
+            background: linear-gradient(145deg, #6f42c1, #563d7c);
+            box-shadow: 0 4px 15px rgba(111, 66, 193, 0.3);
+        }
+
+        #toggleMapButton:hover {
+            box-shadow: 0 6px 20px rgba(111, 66, 193, 0.4);
+        }
+
+        /* Responsive adjustments for buttons */
+        @media (max-width: 768px) {
+            .header-actions {
+                gap: 10px;
+            }
+            
+            .header-actions button {
+                padding: 10px 15px;
+                font-size: 0.85em;
+            }
+            
+            .header-actions button i {
+                font-size: 1em;
+            }
+        }
+
+        .sidebar-left {
+            grid-area: sidebar;
+            background-color: var(--panel-bg);
+            border-right: 1px solid var(--border-color);
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent-color) var(--panel-bg);
+        }
+
+        .sidebar-left::-webkit-scrollbar {
+            width: 8px;
+        }
+        .sidebar-left::-webkit-scrollbar-track {
+            background: var(--panel-bg);
+            border-radius: 10px;
+        }
+        .sidebar-left::-webkit-scrollbar-thumb {
+            background-color: var(--accent-color);
+            border-radius: 10px;
+            border: 2px solid var(--panel-bg);
+        }
+
+        .main-content {
+            grid-area: main;
+            background-color: var(--bg-dark);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: relative; /* For canvas container positioning */
+            overflow: hidden; /* Important for preventing scrollbars from panning canvas */
+        }
+
+        .footer-status-bar {
+            grid-area: footer;
+            background-color: var(--panel-bg);
+            border-top: 1px solid var(--border-color);
+            padding: 10px 20px;
+            font-size: 0.9em;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* Control Group Styling */
+        .control-group {
+            background-color: rgba(30, 30, 30, 0.8); /* Slightly transparent for depth */
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .control-group label {
+            font-weight: bold;
+            color: var(--highlight-color);
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 8px;
+            background: var(--border-color);
+            border-radius: 5px;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+            cursor: pointer;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            border: 2px solid var(--text-light);
+            box-shadow: 0 0 5px rgba(0, 123, 255, 0.7);
+            transition: background 0.3s ease;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb:hover {
+            background: var(--highlight-color);
+        }
+
+        .control-group select, .control-group input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            color: var(--text-light);
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e0e0e0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+            background-size: 16px;
+            cursor: pointer;
+        }
+
+        .control-group button {
+            background: var(--button-primary);
+            color: #fff;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .control-group button:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        .control-group .button-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .control-group .button-row button {
+            flex: 1 1 auto; /* Allow buttons to grow and shrink */
+            min-width: 100px;
+        }
+
+        /* Canvas Container & Canvas */
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: calc(100vw - 320px); /* Account for sidebar + padding */
+            max-height: calc(100vh - 120px); /* Account for header/footer + padding */
+            background-color: #000; /* Pure black for image background */
+            border: 2px solid var(--highlight-color);
+            border-radius: 10px;
+            overflow: hidden; /* Hide overflowing image parts */
+            box-shadow: 0 0 20px rgba(0, 123, 255, 0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: auto; /* Center the canvas container */
+            cursor: grab;
+            transition: border-color 0.3s ease;
+        }
+
+        .canvas-container.panning {
+            cursor: grabbing;
+        }
+
+        canvas {
+            display: block;
+            image-rendering: pixelated; /* For sharp edges on pixel art/low-res images during zoom */
+            user-select: none; /* Prevent text selection on canvas */
+            -webkit-user-select: none;
+            -moz-user-select: none;
+        }
+
+        /* Cropping selection box */
+        .selection-box {
+            position: absolute;
+            border: 2px dashed var(--selection-border);
+            background-color: var(--selection-bg);
+            pointer-events: none; /* Allows mouse events to pass through to canvas */
+            box-sizing: border-box;
+            z-index: 10;
+        }
+
+        /* Message Box for alerts */
+        .message-box-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .message-box {
+            background: var(--panel-bg);
+            color: var(--text-light);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0, 238, 255, 0.5);
+            text-align: center;
+            max-width: 400px;
+            border: 2px solid var(--highlight-color);
+            animation: zoomIn 0.3s ease-out;
+        }
+
+        @keyframes zoomIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .message-box h3 {
+            margin-top: 0;
+            color: var(--highlight-color);
+            font-size: 1.5em;
+            margin-bottom: 20px;
+        }
+
+        .message-box p {
+            margin-bottom: 20px;
+            font-size: 1.1em;
+        }
+
+        .message-box button {
+            background: var(--button-primary);
+            color: #fff;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 123, 255, 0.4);
+        }
+
+        .message-box button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 123, 255, 0.6);
+        }
+
+        /* Interactive Map */
+        #map-container {
+            width: 100%;
+            height: 400px; /* Default height for the map */
+            background-color: #1a1a2e;
+            border: 2px solid var(--accent-color); /* Changed from --accent-cyan to --accent-color */
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 123, 255, 0.4); /* Changed color in rgba for consistency */
+            margin-top: 20px;
+            overflow: hidden;
+            display: none; /* Hidden by default */
+        }
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Classification specific styles */
+        .classification-results {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+        .classification-results h3 {
+            color: var(--highlight-color);
+            margin-bottom: 10px;
+        }
+        .classification-results table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        .classification-results th, .classification-results td {
+            border: 1px solid var(--border-color);
+            padding: 8px;
+            text-align: left;
+        }
+        .classification-results th {
+            background-color: var(--bg-dark);
+        }
+        .color-box {
+            width: 20px;
+            height: 20px;
+            border: 1px solid #888;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 5px;
+        }
+        .download-link {
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+        }
+        .download-link a {
+            color: #28a745;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .download-link a:hover {
+            text-decoration: underline;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 1024px) {
+            .app-container {
+                grid-template-areas:
+                    "header"
+                    "main"
+                    "sidebar"
+                    "footer";
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr auto auto;
+                overflow-y: auto; /* Allow scrolling on smaller screens */
+            }
+
+            .sidebar-left {
+                border-right: none;
+                border-top: 1px solid var(--border-color);
+                width: 100%;
+                max-height: 400px; /* Limit sidebar height when stacked */
+            }
+
+            .main-content {
+                padding: 10px;
+                max-width: 100%;
+                max-height: unset; /* Remove fixed max-height */
+            }
+
+            .canvas-container {
+                max-width: 100%;
+                max-height: 60vh; /* Adjust for smaller screens */
+                min-height: 300px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 10px;
+                padding: 10px;
+            }
+            .header h1 {
+                font-size: 1.5em;
+            }
+
+            .footer-status-bar {
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 10px;
+                gap: 5px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.2em;
+            }
+            .header-actions button {
+                padding: 8px 12px;
+                font-size: 0.8em;
+            }
+            .control-group {
+                padding: 10px;
+            }
+            .control-group button {
+                padding: 8px 10px;
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <h1><i class="fas fa-satellite"></i> SIMBA - Image Processor</h1>
+            <div class="header-actions">
+                <input type="file" id="imageUpload" accept="image/*, .tif, .tiff" style="display: none;">
+                <button id="uploadNewImageButton"><i class="fas fa-upload"></i> Upload Image</button>
+                <button id="saveButton"><i class="fas fa-download"></i> Save Image</button>
+            </div>
+        </header>
+
+        <aside class="sidebar-left">
+            <!-- Image Info / Layer Control (Placeholder) -->
+            <div class="control-group">
+                <label><i class="fas fa-info-circle"></i> Image Information</label>
+                <p id="imageNameDisplay" style="font-size:0.9em;">Name: N/A</p>
+                <p id="imageDimensionsDisplay" style="font-size:0.9em;">Dimensions: N/A</p>
+                <p id="imageCRSDisplay" style="font-size:0.9em;">CRS: N/A</p>
+                <p id="imageBboxDisplay" style="font-size:0.9em;">BBox: N/A</p>
+            </div>
+
+            <!-- Color Adjustment Controls -->
+            <div class="control-group">
+                <label><i class="fas fa-palette"></i> Color Adjustments</label>
+                <label for="brightness">Brightness:</label>
+                <input type="range" id="brightness" min="-100" max="100" value="0">
+                <label for="contrast">Contrast:</label>
+                <input type="range" id="contrast" min="-100" max="100" value="0">
+                <label for="saturation">Saturation:</label>
+                <input type="range" id="saturation" min="0" max="200" value="100">
+                <label for="temperature">Temperature:</label>
+                <input type="range" id="temperature" min="-100" max="100" value="0">
+                <label for="tint">Tint:</label>
+                <input type="range" id="tint" min="-100" max="100" value="0">
+                <div class="button-row">
+                    <button id="applyAdjustmentsButton"><i class="fas fa-check"></i> Apply</button>
+                    <button id="invertColorsButton"><i class="fas fa-lightbulb"></i> Invert</button>
+                </div>
+            </div>
+
+            <!-- Colormap & Grayscale Controls -->
+            <div class="control-group">
+                <label for="colorizeSelect"><i class="fas fa-fill-drip"></i> Color Map</label>
+                <select id="colorizeSelect">
+                    <option value="none">Original / None</option>
+                    <option value="jet">Jet (Warm/Cool)</option>
+                    <option value="viridis">Viridis (Perceptually Uniform)</option>
+                    <option value="grayscale">Grayscale</option>
+                    <option value="hot">Hot (Thermal)</option>
+                    <option value="cool">Cool</option>
+                </select>
+                <div class="button-row">
+                    <button id="applyColorMapButton"><i class="fas fa-brush"></i> Apply Color Map</button>
+                </div>
+            </div>
+
+            <!-- Classification Controls -->
+            <div class="control-group">
+                <label><i class="fas fa-layer-group"></i> Image Classification</label>
+                <p style="font-size:0.9em; color: var(--text-muted);">Classify the loaded TIF image.</p>
+                
+                <div class="form-group">
+                    <label for="classificationMethod">Method:</label>
+                    <select id="classificationMethod">
+                        <option value="Natural Breaks">Natural Breaks (Jenks)</option>
+                        <option value="Equal Interval">Equal Interval</option>
+                        <option value="Quantile">Quantile</option>
+                        <option value="Fisher Jenks">Fisher Jenks</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="numClasses">Number of Classes:</label>
+                    <input type="number" id="numClasses" value="5" min="2" max="20">
+                </div>
+
+                <button id="classifyButton"><i class="fas fa-chart-area"></i> Classify Image</button>
+
+                <div id="classificationMessage" class="message" style="display: none;"></div>
+
+                <div class="classification-results" id="classificationResultsSection" style="display: none;">
+                    <h3>Classification Details:</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Color</th>
+                                <th>Upper Value</th>
+                                <th>Label</th>
+                            </tr>
+                        </thead>
+                        <tbody id="classificationTableBody">
+                        </tbody>
+                    </table>
+                    <div class="download-link">
+                        <a id="downloadClassifiedTif" href="#" download>Download Classified TIF</a>
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- Cropping & Geometric Controls -->
+            <div class="control-group">
+                <label><i class="fas fa-crop"></i> Cropping & Geometric</label>
+                <p style="font-size:0.9em; color: var(--text-muted);">Drag mouse to select area, then click Crop.</p>
+                <div class="button-row">
+                    <button id="cropButton"><i class="fas fa-cut"></i> Crop Image</button>
+                    <button id="rotateButton"><i class="fas fa-redo"></i> Rotate 90°</button>
+                </div>
+                <div class="button-row">
+                    <button id="flipHorizontalButton"><i class="fas fa-arrows-alt-h"></i> Flip Horizontal</button>
+                    <button id="resetCanvasButton"><i class="fas fa-undo"></i> Reset Image</button>
+                </div>
+            </div>
+            
+            <!-- Image Enhancement Controls -->
+            <div class="control-group">
+                <label><i class="fas fa-magic"></i> Image Enhancement</label>
+                <div class="button-row">
+                    <button id="sharpenButton"><i class="fas fa-hand-sparkles"></i> Sharpen</button>
+                    <button id="blurButton"><i class="fas fa-cloud"></i> Blur</button>
+                </div>
+                <div class="button-row">
+                    <button id="histogramEqualizationButton"><i class="fas fa-chart-bar"></i> Histogram Equalization</button>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="canvas-container" id="canvasContainer">
+                <canvas id="imageCanvas"></canvas>
+                <div class="selection-box" style="display:none;"></div>
+            </div>
+
+            <!-- Interactive Map Container -->
+            <div id="map-container" style="display: none;">
+                <div id="map"></div>
+            </div>
+            <button id="toggleMapButton" style="margin-top: 20px;"><i class="fas fa-map-marked-alt"></i> Show/Hide Map</button>
+        </main>
+
+        <footer class="footer-status-bar">
+            <span>Status: <span id="statusMessage">Ready to process image.</span></span>
+            <span>Zoom: <span id="zoomLevel">100%</span></span>
+            <span>Coords: <span id="mouseCoords">X: N/A, Y: N/A</span></span>
+        </footer>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('imageCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const colorizeSelect = document.getElementById('colorizeSelect');
+        const applyColorMapButton = document.getElementById('applyColorMapButton');
+        const cropButton = document.getElementById('cropButton');
+        const resetCanvasButton = document.getElementById('resetCanvasButton');
+        const saveButton = document.getElementById('saveButton');
+        const brightnessControl = document.getElementById('brightness');
+        const contrastControl = document.getElementById('contrast');
+        const saturationControl = document.getElementById('saturation');
+        const temperatureControl = document.getElementById('temperature');
+        const tintControl = document.getElementById('tint');
+        const applyAdjustmentsButton = document.getElementById('applyAdjustmentsButton');
+        const invertColorsButton = document.getElementById('invertColorsButton');
+        const rotateButton = document.getElementById('rotateButton');
+        const flipHorizontalButton = document.getElementById('flipHorizontalButton');
+        const sharpenButton = document.getElementById('sharpenButton');
+        const blurButton = document.getElementById('blurButton');
+        const histogramEqualizationButton = document.getElementById('histogramEqualizationButton');
+        const imageUploadInput = document.getElementById('imageUpload');
+        const uploadNewImageButton = document.getElementById('uploadNewImageButton');
+        const toggleMapButton = document.getElementById('toggleMapButton');
+        const mapContainer = document.getElementById('map-container');
+        const selectionBox = document.querySelector('.selection-box');
+        const statusMessage = document.getElementById('statusMessage');
+        const zoomLevelDisplay = document.getElementById('zoomLevel');
+        const mouseCoordsDisplay = document.getElementById('mouseCoords');
+        const imageNameDisplay = document.getElementById('imageNameDisplay');
+        const imageDimensionsDisplay = document.getElementById('imageDimensionsDisplay');
+        const imageCRSDisplay = document.getElementById('imageCRSDisplay');
+        const imageBboxDisplay = document.getElementById('imageBboxDisplay');
+
+        // Classification specific elements
+        const classificationMethodSelect = document.getElementById('classificationMethod');
+        const numClassesInput = document.getElementById('numClasses');
+        const classifyButton = document.getElementById('classifyButton');
+        const classificationMessageDiv = document.getElementById('classificationMessage');
+        const classificationResultsSection = document.getElementById('classificationResultsSection');
+        const classificationTableBody = document.getElementById('classificationTableBody');
+        const downloadClassifiedTif = document.getElementById('downloadClassifiedTif');
+
+
+        let originalImage = new Image();
+        let currentImageBuffer = null; // Stores the ImageData buffer for current state
+        let currentScale = 1; // Initial zoom level
+        const zoomFactor = 1.1; // Multiplier for zoom in/out
+        let imageOffsetX = 0; // Current pan X offset
+        let imageOffsetY = 0; // Current pan Y offset
+        const maxScale = 5; // Max zoom in
+        const minScale = 0.1; // Min zoom out
+
+        let isCropping = false;
+        let cropStartX_img, cropStartY_img; // Coordinates in original image space
+        let cropRect = { x: 0, y: 0, width: 0, height: 0 }; // In original image space
+
+        let isPanning = false;
+        let lastMouseX, lastMouseY; // For panning
+
+        let map = null; // Leaflet map object
+        let imageGeoData = null; // Stores geographic metadata from TIFF
+        let originalUploadedFile = null; // Store the original file object for classification
+
+
+        // --- Utility Functions ---
+
+        // Function to show a custom message box (instead of alert)
+        function showMessageBox(title, message) {
+            const overlay = document.createElement('div');
+            overlay.classList.add('message-box-overlay');
+
+            const messageBox = document.createElement('div');
+            messageBox.classList.add('message-box');
+
+            const titleElement = document.createElement('h3');
+            titleElement.textContent = title;
+            messageBox.appendChild(titleElement);
+
+            const messageElement = document.createElement('p');
+            messageElement.textContent = message;
+            messageBox.appendChild(messageElement);
+
+            const closeButton = document.createElement('button');
+            closeButton.textContent = 'OK';
+            closeButton.onclick = () => {
+                document.body.removeChild(overlay);
+            };
+            messageBox.appendChild(closeButton);
+
+            overlay.appendChild(messageBox);
+            document.body.appendChild(overlay);
+        }
+
+        // Updates the status bar message
+        function updateStatus(message) {
+            statusMessage.textContent = message;
+        }
+
+        // Updates the zoom level display
+        function updateZoomDisplay() {
+            zoomLevelDisplay.textContent = `${Math.round(currentScale * 100)}%`;
+        }
+
+        // Updates image information in the sidebar
+        function updateImageInfo(name, dimensions, crs, bbox) {
+            imageNameDisplay.textContent = `Name: ${name || 'N/A'}`;
+            imageDimensionsDisplay.textContent = `Dimensions: ${dimensions || 'N/A'}`;
+            imageCRSDisplay.textContent = `CRS: ${crs || 'N/A'}`;
+            imageBboxDisplay.textContent = `BBox: ${bbox || 'N/A'}`;
+        }
+
+
+        // --- Canvas Drawing and State Management ---
+
+        // Draws the currentImageBuffer onto the canvas, applying scale and pan offsets
+        function redrawCanvasWithCurrentState() {
+            if (!currentImageBuffer) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear the canvas
+
+            const scaledWidth = currentImageBuffer.width * currentScale;
+            const scaledHeight = currentImageBuffer.height * currentScale;
+
+            // Draw image buffer onto a temporary canvas first for proper scaling
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = currentImageBuffer.width;
+            tempCanvas.height = currentImageBuffer.height;
+            tempCtx.putImageData(currentImageBuffer, 0, 0);
+
+            // Draw the temporary canvas content onto the main canvas with scaling and panning
+            ctx.drawImage(tempCanvas, imageOffsetX, imageOffsetY, scaledWidth, scaledHeight);
+        }
+
+        // Resizes the canvas *element* to fit its container while maintaining aspect ratio
+        function resizeCanvasToFitContainer() {
+            if (!originalImage.src) {
+                // Set default canvas size if no image is loaded
+                const containerRect = canvasContainer.getBoundingClientRect();
+                canvas.width = containerRect.width;
+                canvas.height = containerRect.height;
+                return;
+            }
+
+            // Set canvas's *internal* resolution to match current image buffer dimensions
+            canvas.width = originalImage.width; // Use original image dimensions as base
+            canvas.height = originalImage.height;
+            
+            // Calculate aspect ratio
+            const aspectRatio = originalImage.width / originalImage.height;
+            const containerWidth = canvasContainer.offsetWidth;
+            const containerHeight = canvasContainer.offsetHeight;
+
+            let newWidth = containerWidth;
+            let newHeight = newWidth / aspectRatio;
+
+            if (newHeight > containerHeight) {
+                newHeight = containerHeight;
+                newWidth = newHeight * aspectRatio;
+            }
+            
+            // Set canvas's *displayed* size (CSS pixels)
+            canvas.style.width = `${newWidth}px`;
+            canvas.style.height = `${newHeight}px`;
+
+            // Adjust pan offsets to keep image centered if it was not panned before
+            if (imageOffsetX === 0 && imageOffsetY === 0) {
+                imageOffsetX = (canvas.width - originalImage.width * currentScale) / 2; // Use originalImage for initial centering
+                imageOffsetY = (canvas.height - originalImage.height * currentScale) / 2;
+            }
+            redrawCanvasWithCurrentState();
+        }
+
+        // Resets all adjustment controls to default values
+        function resetControls() {
+            brightnessControl.value = 0;
+            contrastControl.value = 0;
+            saturationControl.value = 100;
+            temperatureControl.value = 0;
+            tintControl.value = 0;
+            colorizeSelect.value = 'none';
+        }
+
+        // Resets the canvas to the original loaded image and state
+        function resetCanvas() {
+            if (originalImage.src) {
+                canvas.width = originalImage.width;
+                canvas.height = originalImage.height;
+                ctx.drawImage(originalImage, 0, 0);
+                currentImageBuffer = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                currentScale = 1;
+                imageOffsetX = 0; // Reset pan
+                imageOffsetY = 0; // Reset pan
+                resizeCanvasToFitContainer(); // This will re-center
+                redrawCanvasWithCurrentState();
+                removeSelectionBox();
+                resetControls();
+                updateStatus('Image reset to original state.');
+                updateZoomDisplay();
+                // Hide classification results on reset
+                classificationResultsSection.style.display = 'none';
+                classificationMessageDiv.style.display = 'none';
+            } else {
+                showMessageBox('No Image', 'No image to reset.');
+            }
+        }
+
+
+        // --- Image Loading Functions ---
+
+        // Loads an image from a URL onto the canvas
+        function loadImageOnCanvas(url, filename = 'Untitled.png') {
+            updateStatus('Loading image...');
+            originalImage = new Image(); // Create new Image object to avoid caching issues
+            originalImage.onload = () => {
+                canvas.width = originalImage.width;
+                canvas.height = originalImage.height;
+                ctx.drawImage(originalImage, 0, 0);
+                currentImageBuffer = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                currentScale = 1;
+                imageOffsetX = 0; // Reset pan
+                imageOffsetY = 0; // Reset pan
+                resizeCanvasToFitContainer();
+                redrawCanvasWithCurrentState();
+                resetControls();
+                updateStatus('Image loaded successfully.');
+                updateZoomDisplay();
+                updateImageInfo(filename, `${originalImage.width}x${originalImage.height}`, 'N/A', 'N/A');
+                // Hide map by default for non-TIFF images
+                if (map) { map.remove(); map = null; }
+                mapContainer.style.display = 'none';
+                classificationResultsSection.style.display = 'none'; // Hide classification results
+                classificationMessageDiv.style.display = 'none';
+                originalUploadedFile = null; // Clear original file when loading from URL
+            };
+            originalImage.onerror = () => {
+                showMessageBox('Image Load Error', 'Failed to load image from URL. Please ensure it's a valid image link.');
+                updateStatus('Failed to load image.');
+            };
+            originalImage.src = url;
+        }
+
+        // Loads an image from a File object (local upload) onto the canvas
+        async function loadImageFromFile(file) 
+        {
+            updateStatus('Loading image from file...');
+            originalUploadedFile = file; // Store the file object for potential classification
+            const isTiff = file.type === 'image/tiff' || file.name.toLowerCase().endsWith('.tif') || file.name.toLowerCase().endsWith('.tiff');
+
+            const readFile = () => {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.onerror = (e) => reject(new Error('File reading error: ' + e.target.error));
+                    if (isTiff) {
+                        reader.readAsArrayBuffer(file);
+                    } else {
+                        reader.readAsDataURL(file);
+                    }
+                });
+            };
+
+            try {
+                const fileContent = await readFile();
+
+                if (isTiff) {
+                    const tiff = await GeoTIFF.fromArrayBuffer(fileContent);
+                    const image = await tiff.getImage();
+                    const width = image.getWidth();
+                    const height = image.getHeight();
+
+                    // Extract GeoData
+                    imageGeoData = null;
+                    let crsInfo = 'N/A';
+                    let bboxInfo = 'N/A';
+                    
+                    if (image.getFileDirectory().GeoKeyDirectoryTag) {
+                        try {
+                            const bbox = image.getBoundingBox(); // [minX, minY, maxX, maxY]
+                            if (bbox) {
+                                imageGeoData = {
+                                    minX: bbox[0],
+                                    minY: bbox[1],
+                                    maxX: bbox[2],
+                                    maxY: bbox[3],
+                                };
+                                bboxInfo = `[${bbox[0].toFixed(2)}, ${bbox[1].toFixed(2)}, ${bbox[2].toFixed(2)}, ${bbox[3].toFixed(2)}]`;
+                            }
+                            // Get GeoTIFF.js CRS info if available
+                            const geoKeys = image.getGeoKeys();
+                            if (geoKeys && geoKeys.ProjectedCSTypeGeoKey) {
+                                crsInfo = `EPSG:${geoKeys.ProjectedCSTypeGeoKey}`; // Simple guess, might need a lookup
+                            } else if (geoKeys && geoKeys.GeographicTypeGeoKey) {
+                                crsInfo = `EPSG:${geoKeys.GeographicTypeGeoKey}`;
+                            }
+
+                        } catch (e) {
+                            console.warn("Could not extract GeoKeys or Bounding Box:", e);
+                        }
+                    }
+
+                    let rgbaPixels;
+                    try {
+                        rgbaPixels = await image.readRGBA();
+                    } catch (e) {
+                        console.warn("readRGBA failed, attempting readRasters and manual conversion:", e);
+                        const rasters = await image.readRasters();
+                        if (rasters && rasters.length > 0) {
+                            rgbaPixels = new Uint8Array(width * height * 4);
+                            const bandData = rasters[0];
+                            const maxVal = Math.max(...bandData);
+                            const minVal = Math.min(...bandData);
+                            const range = maxVal - minVal;
+
+                            for (let i = 0; i < bandData.length; i++) {
+                                let val = bandData[i];
+                                if (range > 0) {
+                                    val = ((val - minVal) / range) * 255;
+                                } else {
+                                    val = 0;
+                                }
+                                const pixelIndex = i * 4;
+                                rgbaPixels[pixelIndex] = val;
+                                rgbaPixels[pixelIndex + 1] = val;
+                                rgbaPixels[pixelIndex + 2] = val;
+                                rgbaPixels[pixelIndex + 3] = 255;
+                            }
+                        } else {
+                            throw new Error("Could not read raster data from TIFF.");
+                        }
+                    }
+
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = width;
+                    tempCanvas.height = height;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    const imageData = new ImageData(new Uint8ClampedArray(rgbaPixels), width, height);
+                    tempCtx.putImageData(imageData, 0, 0);
+
+                    originalImage.src = tempCanvas.toDataURL('image/png');
+                    originalImage.onload = () => {
+                        canvas.width = originalImage.width;
+                        canvas.height = originalImage.height;
+                        ctx.drawImage(originalImage, 0, 0);
+                        currentImageBuffer = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        currentScale = 1;
+                        imageOffsetX = 0; // Reset pan
+                        imageOffsetY = 0; // Reset pan
+                        resizeCanvasToFitContainer();
+                        redrawCanvasWithCurrentState();
+                        resetControls();
+                        updateStatus(`TIFF image "${file.name}" loaded.`);
+                        updateZoomDisplay();
+                        updateImageInfo(file.name, `${originalImage.width}x${originalImage.height}`, crsInfo, bboxInfo);
+                        if (imageGeoData) {
+                            initializeMapWithGeoData(imageGeoData);
+                        } else {
+                            if (map) { map.remove(); map = null; }
+                            mapContainer.style.display = 'none';
+                        }
+                        classificationResultsSection.style.display = 'none'; // Hide classification results
+                        classificationMessageDiv.style.display = 'none';
+                    };
+                    originalImage.onerror = () => {
+                        showMessageBox('Image Load Error', 'Failed to render TIFF image after parsing. It might be corrupted or complex.');
+                        updateStatus('Failed to load TIFF image.');
+                    };
+
+                } else { // Handle non-TIFF images (PNG, JPG, etc.)
+                    originalImage.src = fileContent;
+                    originalImage.onload = () => {
+                        canvas.width = originalImage.width;
+                        canvas.height = originalImage.height;
+                        ctx.drawImage(originalImage, 0, 0);
+                        currentImageBuffer = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        currentScale = 1;
+                        imageOffsetX = 0; // Reset pan
+                        imageOffsetY = 0; // Reset pan
+                        resizeCanvasToFitContainer();
+                        redrawCanvasWithCurrentState();
+                        resetControls();
+                        updateStatus(`Image "${file.name}" loaded.`);
+                        updateZoomDisplay();
+                        updateImageInfo(file.name, `${originalImage.width}x${originalImage.height}`, 'N/A', 'N/A');
+                        // Hide map if no TIFF with geo data is loaded
+                        if (map) { map.remove(); map = null; }
+                        mapContainer.style.display = 'none';
+                        classificationResultsSection.style.display = 'none'; // Hide classification results
+                        classificationMessageDiv.style.display = 'none';
+                    };
+                    originalImage.onerror = () => {
+                        showMessageBox('Image Load Error', 'Failed to load image. It might be corrupted or an unsupported format.');
+                        updateStatus('Failed to load image from file.');
+                    };
+                }
+            } catch (error) {
+                console.error('Error loading image:', error);
+                showMessageBox('Image Load Error', `Failed to load image: ${error.message}. Please try another file.`);
+                updateStatus('Failed to load image from file.');
+            }
+        }
+
+        // --- Image Processing Functions ---
+
+        // Applies brightness, contrast, saturation, temperature, and tint adjustments
+        function applyCurrentAdjustments() {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first to apply adjustments.');
+                return;
+            }
+
+            // Get original pixels to apply adjustments from a clean state
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = originalImage.width;
+            tempCanvas.height = originalImage.height;
+            tempCtx.drawImage(originalImage, 0, 0);
+            const originalImageData = tempCtx.getImageData(0, 0, originalImage.width, originalImage.height);
+            const pixels = originalImageData.data;
+
+            const brightness = parseInt(brightnessControl.value);
+            const contrast = parseInt(contrastControl.value);
+            const saturation = parseInt(saturationControl.value);
+            const temperature = parseInt(temperatureControl.value);
+            const tint = parseInt(tintControl.value);
+
+            const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+            const saturationFactor = saturation / 100;
+
+            for (let i = 0; i < pixels.length; i += 4) {
+                let r = pixels[i];
+                let g = pixels[i + 1];
+                let b = pixels[i + 2];
+
+                // Apply brightness
+                r = r + brightness;
+                g = g + brightness;
+                b = b + brightness;
+
+                // Apply contrast
+                r = factor * (r - 128) + 128;
+                g = factor * (g - 128) + 128;
+                b = factor * (b - 128) + 128;
+
+                // Apply saturation
+                const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                r = gray + (r - gray) * saturationFactor;
+                g = gray + (g - gray) * saturationFactor;
+                b = gray + (b - gray) * saturationFactor;
+
+                // Apply temperature and tint (simplified)
+                r += temperature * 0.5;
+                b -= temperature * 0.5;
+                g += tint * 0.5;
+                r -= tint * 0.25;
+                b -= tint * 0.25;
+
+                pixels[i] = Math.min(255, Math.max(0, r));
+                pixels[i + 1] = Math.min(255, Math.max(0, g));
+                pixels[i + 2] = Math.min(255, Math.max(0, b));
+            }
+            currentImageBuffer = originalImageData; // Update buffer with adjusted image
+            redrawCanvasWithCurrentState();
+            updateStatus('Color adjustments applied.');
+        }
+
+        // Colormaps (simplified example, full implementation would use lookup tables)
+        const colormaps = {
+            jet: (value) => {
+                const normalizedValue = value / 255;
+                let r, g, b;
+                if (normalizedValue < 0.25) { r = 0; g = normalizedValue * 4 * 255; b = 255; }
+                else if (normalizedValue < 0.5) { r = 0; g = 255; b = (1 - (normalizedValue - 0.25) * 4) * 255; }
+                else if (normalizedValue < 0.75) { r = (normalizedValue - 0.5) * 4 * 255; g = 255; b = 0; }
+                else { r = 255; g = (1 - (normalizedValue - 0.75) * 4) * 255; b = 0; }
+                return [Math.round(r), Math.round(g), Math.round(b)];
+            },
+            viridis: (value) => {
+                const normalizedValue = value / 255;
+                const r = Math.round(255 * (0.247 + 0.04 * Math.sin(normalizedValue * Math.PI * 4)));
+                const g = Math.round(255 * (0.428 + 0.1 * Math.cos(normalizedValue * Math.PI * 4)));
+                const b = Math.round(255 * (0.641 + 0.08 * Math.sin(normalizedValue * Math.PI * 2)));
+                return [r, g, b];
+            },
+            grayscale: (value) => [value, value, value],
+            hot: (value) => {
+                const normalizedValue = value / 255;
+                let r, g, b;
+                if (normalizedValue < 0.33) { r = normalizedValue * 3 * 255; g = 0; b = 0; }
+                else if (normalizedValue < 0.66) { r = 255; g = (normalizedValue - 0.33) * 3 * 255; b = 0; }
+                else { r = 255; g = 255; b = (normalizedValue - 0.66) * 3 * 255; }
+                return [Math.round(r), Math.round(g), Math.round(b)];
+            },
+            cool: (value) => {
+                const normalizedValue = value / 255;
+                let r = Math.round(255 * normalizedValue);
+                let g = Math.round(255 * (1 - normalizedValue));
+                let b = 255;
+                return [r, g, b];
+            }
+        };
+
+        // Apply a selected colormap
+        function applyColorMap() {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first to apply a color map.');
+                return;
+            }
+
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = originalImage.width;
+            tempCanvas.height = originalImage.height;
+            tempCtx.drawImage(originalImage, 0, 0); // Start from original image
+            const imageData = tempCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+            const pixels = imageData.data;
+
+            const selectedColormap = colorizeSelect.value;
+            if (selectedColormap === 'none') {
+                currentImageBuffer = ctx.getImageData(0, 0, canvas.width, canvas.height); // Restore to last drawn state
+                redrawCanvasWithCurrentState();
+                return;
+            }
+
+            const colormapFunction = colormaps[selectedColormap];
+
+            if (!colormapFunction) {
+                showMessageBox('Error', 'Invalid colormap selected.');
+                return;
+            }
+
+            for (let i = 0; i < pixels.length; i += 4) {
+                const gray = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
+                const [r, g, b] = colormapFunction(gray);
+                pixels[i] = r;
+                pixels[i + 1] = g;
+                pixels[i + 2] = b;
+            }
+            currentImageBuffer = imageData;
+            redrawCanvasWithCurrentState();
+            updateStatus(`Color map "${selectedColormap}" applied.`);
+        }
+
+        // Invert Colors
+        function invertColors() {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first to invert colors.');
+                return;
+            }
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const pixels = imageData.data;
+            for (let i = 0; i < pixels.length; i += 4) {
+                pixels[i] = 255 - pixels[i];
+                pixels[i + 1] = 255 - pixels[i + 1];
+                pixels[i + 2] = 255 - pixels[i + 2];
+            }
+            currentImageBuffer = imageData;
+            redrawCanvasWithCurrentState();
+            resetControls();
+            updateStatus('Colors inverted.');
+        }
+
+        // Rotate 90 degrees clockwise
+        function rotateImage() {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first to rotate.');
+                return;
+            }
+
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+
+            // Swap width and height for rotation
+            tempCanvas.width = currentImageBuffer.height;
+            tempCanvas.height = currentImageBuffer.width;
+
+            // Translate to center and rotate
+            tempCtx.translate(tempCanvas.width / 2, tempCtx.height / 2);
+            tempCtx.rotate(90 * Math.PI / 180);
+            
+            // Draw the current image buffer onto the rotated temporary canvas
+            const currentImageDataTempCanvas = document.createElement('canvas');
+            const currentImageDataTempCtx = currentImageDataTempCanvas.getContext('2d');
+            currentImageDataTempCanvas.width = currentImageBuffer.width;
+            currentImageDataTempCanvas.height = currentImageBuffer.height;
+            currentImageDataTempCtx.putImageData(currentImageBuffer, 0, 0);
+
+            tempCtx.drawImage(currentImageDataTempCanvas, -currentImageBuffer.width / 2, -currentImageBuffer.height / 2);
+
+            // Update main canvas dimensions and buffer
+            canvas.width = tempCanvas.width;
+            canvas.height = tempCanvas.height;
+            currentImageBuffer = tempCtx.getImageData(0, 0, canvas.width, canvas.height);
+            
+            // Reset pan and scale, then redraw
+            currentScale = 1;
+            imageOffsetX = 0;
+            imageOffsetY = 0;
+            resizeCanvasToFitContainer();
+            redrawCanvasWithCurrentState();
+            resetControls();
+            updateStatus('Image rotated 90 degrees clockwise.');
+            updateZoomDisplay();
+        }
+
+        // Flip image horizontally
+        function flipHorizontal() {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first to flip horizontally.');
+                return;
+            }
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = currentImageBuffer.width;
+            tempCanvas.height = currentImageBuffer.height;
+
+            const currentImageDataTempCanvas = document.createElement('canvas');
+            const currentImageDataTempCtx = currentImageDataTempCanvas.getContext('2d');
+            currentImageDataTempCanvas.width = currentImageBuffer.width;
+            currentImageDataTempCanvas.height = currentImageBuffer.height;
+            currentImageDataTempCtx.putImageData(currentImageBuffer, 0, 0);
+
+            tempCtx.translate(tempCanvas.width, 0);
+            tempCtx.scale(-1, 1);
+            tempCtx.drawImage(currentImageDataTempCanvas, 0, 0);
+
+            currentImageBuffer = tempCtx.getImageData(0, 0, canvas.width, canvas.height);
+            redrawCanvasWithCurrentState();
+            resetControls();
+            updateStatus('Image flipped horizontally.');
+        }
+
+        // Sharpen image (simple kernel)
+        function sharpenImage() {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first to sharpen.');
+                return;
+            }
+            const imageData = currentImageBuffer; // Work on the current buffer
+            const pixels = imageData.data;
+            const width = imageData.width;
+            const height = imageData.height;
+            const outputPixels = new Uint8ClampedArray(pixels.length);
+
+            const kernel = [
+                0, -1, 0,
+                -1, 5, -1,
+                0, -1, 0
+            ];
+            const kernelSize = 3;
+            const halfKernel = Math.floor(kernelSize / 2);
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    let r = 0, g = 0, b = 0;
+
+                    for (let ky = 0; ky < kernelSize; ky++) {
+                        for (let kx = 0; kx < kernelSize; kx++) {
+                            const pixelX = x + kx - halfKernel;
+                            const pixelY = y + ky - halfKernel;
+
+                            if (pixelX >= 0 && pixelX < width && pixelY >= 0 && pixelY < height) {
+                                const index = (pixelY * width + pixelX) * 4;
+                                const kernelValue = kernel[ky * kernelSize + kx];
+
+                                r += pixels[index] * kernelValue;
+                                g += pixels[index + 1] * kernelValue;
+                                b += pixels[index + 2] * kernelValue;
+                            }
+                        }
+                    }
+                    const outputIndex = (y * width + x) * 4;
+                    outputPixels[outputIndex] = Math.min(255, Math.max(0, r));
+                    outputPixels[outputIndex + 1] = Math.min(255, Math.max(0, g));
+                    outputPixels[outputIndex + 2] = Math.min(255, Math.max(0, b));
+                    outputPixels[outputIndex + 3] = pixels[outputIndex + 3]; // Preserve alpha
+                }
+            }
+            imageData.data.set(outputPixels);
+            currentImageBuffer = imageData;
+            redrawCanvasWithCurrentState();
+            updateStatus('Image sharpened.');
+        }
+
+        // Gaussian Blur (simple 3x3 kernel approximation)
+        function gaussianBlurImage() {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first to blur.');
+                return;
+            }
+            const imageData = currentImageBuffer; // Work on current buffer
+            const pixels = imageData.data;
+            const width = imageData.width;
+            const height = imageData.height;
+            const outputPixels = new Uint8ClampedArray(pixels.length);
+
+            const kernel = [
+                1, 2, 1,
+                2, 4, 2,
+                1, 2, 1
+            ];
+            const kernelSum = 16;
+            const kernelSize = 3;
+            const halfKernel = Math.floor(kernelSize / 2);
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    let r = 0, g = 0, b = 0;
+
+                        for (let ky = 0; ky < kernelSize; ky++) {
+                        for (let kx = 0; kx < kernelSize; kx++) {
+                            const pixelX = x + kx - halfKernel;
+                            const pixelY = y + ky - halfKernel;
+
+                            if (pixelX >= 0 && pixelX < width && pixelY >= 0 && pixelY < height) {
+                                const index = (pixelY * width + pixelX) * 4;
+                                const kernelValue = kernel[ky * kernelSize + kx];
+
+                                r += pixels[index] * kernelValue;
+                                g += pixels[index + 1] * kernelValue;
+                                b += pixels[index + 2] * kernelValue;
+                            }
+                        }
+                    }
+                    const outputIndex = (y * width + x) * 4;
+                    outputPixels[outputIndex] = Math.round(r / kernelSum);
+                    outputPixels[outputIndex + 1] = Math.round(g / kernelSum);
+                    outputPixels[outputIndex + 2] = Math.round(b / kernelSum);
+                    outputPixels[outputIndex + 3] = pixels[outputIndex + 3]; // Preserve alpha
+                }
+            }
+            imageData.data.set(outputPixels);
+            currentImageBuffer = imageData;
+            redrawCanvasWithCurrentState();
+            updateStatus('Image blurred.');
+        }
+
+        // Histogram Equalization
+        function histogramEqualization() {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first for histogram equalization.');
+                return;
+            }
+
+            const imageData = currentImageBuffer; // Work on current buffer
+            const pixels = imageData.data;
+            const numPixels = imageData.width * imageData.height;
+
+            const histogram = new Array(256).fill(0);
+            for (let i = 0; i < pixels.length; i += 4) {
+                const gray = Math.round((pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114)); // Correct luminance
+                histogram[gray]++;
+            }
+
+            const cdf = new Array(256).fill(0);
+            cdf[0] = histogram[0];
+            for (let i = 1; i < 256; i++) {
+                cdf[i] = cdf[i - 1] + histogram[i];
+            }
+
+            let minCdf = 0;
+            for (let i = 0; i < 256; i++) {
+                if (cdf[i] > 0) {
+                    minCdf = cdf[i];
+                    break;
+                }
+            }
+            if (minCdf === 0) { // Handle case where minCdf is still 0 (e.g., all black image)
+                minCdf = 1; // Prevent division by zero
+            }
+
+            for (let i = 0; i < pixels.length; i += 4) {
+                const gray = Math.round(((pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114))); // Recalculate gray
+                const equalizedValue = Math.round(((cdf[gray] - minCdf) / (numPixels - minCdf)) * 255);
+                pixels[i] = equalizedValue;
+                pixels[i + 1] = equalizedValue;
+                pixels[i + 2] = equalizedValue;
+            }
+
+            currentImageBuffer = imageData;
+            redrawCanvasWithCurrentState();
+            updateStatus('Histogram equalization applied.');
+        }
+
+
+        // --- Cropping Functions ---
+
+        // Get mouse coordinates relative to the original image's pixel space
+        function getMousePosInImage(event) {
+            const rect = canvas.getBoundingClientRect(); // Canvas display size/position
+            
+            // Mouse position relative to canvas display
+            const mouseX_display = event.clientX - rect.left;
+            const mouseY_display = event.clientY - rect.top;
+
+            // Convert display coordinates to canvas internal pixel coordinates
+            const canvasPixelX = mouseX_display * (canvas.width / rect.width);
+            const canvasPixelY = mouseY_display * (canvas.height / rect.height);
+
+            // Convert canvas internal pixel coordinates (which are already transformed by pan/zoom)
+            // back to original image pixel coordinates
+            const imageX = (canvasPixelX - imageOffsetX) / currentScale;
+            const imageY = (canvasPixelY - imageOffsetY) / currentScale;
+
+            // Clamp to image boundaries
+            const clampedX = Math.max(0, Math.min(imageX, originalImage.width));
+            const clampedY = Math.max(0, Math.min(imageY, originalImage.height));
+
+            return { x: clampedX, y: clampedY };
+        }
+
+        // Updates the visual selection box
+        function updateSelectionBoxDisplay() {
+            if (!selectionBox || !currentImageBuffer || !isCropping) {
+                selectionBox.style.display = 'none';
+                return;
+            }
+
+            // Calculate selection box coordinates and dimensions in canvas *internal* pixels
+            const x_canvas = (Math.min(cropStartX_img, cropStartX_img + cropRect.width) * currentScale) + imageOffsetX;
+            const y_canvas = (Math.min(cropStartY_img, cropStartY_img + cropRect.height) * currentScale) + imageOffsetY;
+            const width_canvas = Math.abs(cropRect.width) * currentScale;
+            const height_canvas = Math.abs(cropRect.height) * currentScale;
+
+            // Scale these to CSS pixels based on the canvas's displayed size
+            const rect = canvas.getBoundingClientRect();
+            const scaleX_css = rect.width / canvas.width;
+            const scaleY_css = rect.height / canvas.height;
+
+            selectionBox.style.left = `${x_canvas * scaleX_css}px`;
+            selectionBox.style.top = `${y_canvas * scaleY_css}px`;
+            selectionBox.style.width = `${width_canvas * scaleX_css}px`;
+            selectionBox.style.height = `${height_canvas * scaleY_css}px`;
+            selectionBox.style.display = 'block';
+        }
+
+        function removeSelectionBox() {
+            selectionBox.style.display = 'none';
+            cropRect = { x: 0, y: 0, width: 0, height: 0 };
+        }
+
+        // --- Mouse and Zoom Interactions ---
+
+        // Panning (Dragging)
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && !isCropping && currentImageBuffer) { // Left click for pan, unless cropping
+                isPanning = true;
+                canvasContainer.classList.add('panning');
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+            } else if (e.button === 0 && isCropping && currentImageBuffer) { // Left click for crop
+                const pos = getMousePosInImage(e);
+                cropStartX_img = pos.x;
+                cropStartY_img = pos.y;
+                cropRect.x = pos.x;
+                cropRect.y = pos.y;
+                cropRect.width = 0;
+                cropRect.height = 0;
+                updateSelectionBoxDisplay();
+            }
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!currentImageBuffer) return;
+
+            // Update mouse coordinates display in footer
+            const mousePosImg = getMousePosInImage(e);
+            mouseCoordsDisplay.textContent = `X: ${mousePosImg.x.toFixed(0)}, Y: ${mousePosImg.y.toFixed(0)}`;
+
+            if (isPanning) {
+                const dx = e.clientX - lastMouseX;
+                const dy = e.clientY - lastMouseY;
+
+                imageOffsetX += dx;
+                imageOffsetY += dy;
+
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+
+                redrawCanvasWithCurrentState();
+                updateSelectionBoxDisplay(); // Update selection box position while panning
+            } else if (isCropping) {
+                const pos = getMousePosInImage(e);
+                cropRect.width = pos.x - cropStartX_img;
+                cropRect.height = pos.y - cropStartY_img;
+                updateSelectionBoxDisplay();
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isPanning = false;
+            canvasContainer.classList.remove('panning');
+
+            if (isCropping) {
+                isCropping = false; // End cropping mode
+                let normalizedX = Math.min(cropStartX_img, cropStartX_img + cropRect.width);
+                let normalizedY = Math.min(cropStartY_img, cropStartY_img + cropRect.height);
+                let normalizedWidth = Math.abs(cropRect.width);
+                let normalizedHeight = Math.abs(cropRect.height);
+
+                // Ensure cropRect is within currentImageBuffer bounds (original resolution)
+                normalizedX = Math.max(0, Math.min(normalizedX, originalImage.width));
+                normalizedY = Math.max(0, Math.min(normalizedY, originalImage.height));
+                normalizedWidth = Math.min(normalizedWidth, originalImage.width - normalizedX);
+                normalizedHeight = Math.min(normalizedHeight, originalImage.height - normalizedY);
+
+                cropRect = {
+                    x: normalizedX,
+                    y: normalizedY,
+                    width: normalizedWidth,
+                    height: normalizedHeight
+                };
+
+                if (cropRect.width < 5 || cropRect.height < 5) {
+                    removeSelectionBox();
+                    showMessageBox('Selection Too Small', 'Please select a larger area to crop.');
+                } else {
+                    updateSelectionBoxDisplay(); // Final update to show confirmed selection
+                    updateStatus('Selection ready for cropping. Click "Crop Image" to apply.');
+                }
+            }
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            // Reset states if mouse leaves canvas while dragging
+            isPanning = false;
+            canvasContainer.classList.remove('panning');
+            if (isCropping) {
+                // If leaving while cropping, hide box but keep rect values
+                // User has to click crop button to confirm
+                selectionBox.style.display = 'none';
+            }
+        });
+
+        // Zoom with mouse wheel
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault(); // Prevent page scrolling
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first to zoom.');
+                return;
+            }
+
+            const mouseX = e.clientX - canvas.getBoundingClientRect().left;
+            const mouseY = e.clientY - canvas.getBoundingClientRect().top;
+
+            // Get mouse position relative to canvas's internal pixels
+            const zoomPointX_canvas = mouseX * (canvas.width / canvas.getBoundingClientRect().width);
+            const zoomPointY_canvas = mouseY * (canvas.height / canvas.getBoundingClientRect().height);
+
+            const oldScale = currentScale;
+            if (e.deltaY < 0) { // Zoom in
+                currentScale = Math.min(maxScale, currentScale * zoomFactor);
+            } else { // Zoom out
+                currentScale = Math.max(minScale, currentScale / zoomFactor);
+            }
+
+            // Adjust pan offset to zoom towards the mouse pointer
+            imageOffsetX = zoomPointX_canvas - ((zoomPointX_canvas - imageOffsetX) * (currentScale / oldScale));
+            imageOffsetY = zoomPointY_canvas - ((zoomPointY_canvas - imageOffsetY) * (currentScale / oldScale));
+
+            redrawCanvasWithCurrentState();
+            updateZoomDisplay();
+            updateSelectionBoxDisplay(); // Update selection box on zoom
+            updateStatus('Zoom level changed.');
+        });
+
+        // --- Event Listeners and Initial Setup ---
+
+        // Header buttons
+        uploadNewImageButton.addEventListener('click', () => imageUploadInput.click());
+        imageUploadInput.addEventListener('change', (event) => {
+            if (event.target.files.length > 0) {
+                loadImageFromFile(event.target.files[0]);
+                removeSelectionBox(); // Clear any existing selection
+            }
+        });
+        saveButton.addEventListener('click', () => {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'No image to download.');
+                return;
+            }
+            const finalCanvas = document.createElement('canvas');
+            const finalCtx = finalCanvas.getContext('2d');
+            finalCanvas.width = currentImageBuffer.width;
+            finalCanvas.height = currentImageBuffer.height;
+            finalCtx.putImageData(currentImageBuffer, 0, 0);
+
+            const dataURL = finalCanvas.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = dataURL;
+            a.download = `SIMBA_Edited_${imageNameDisplay.textContent.replace('Name: ', '') || 'Image'}.png`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            updateStatus('Image downloaded.');
+        });
+
+        // Sidebar Controls
+        applyAdjustmentsButton.addEventListener('click', applyCurrentAdjustments);
+        invertColorsButton.addEventListener('click', invertColors);
+        applyColorMapButton.addEventListener('click', applyColorMap);
+        
+        cropButton.addEventListener('click', () => {
+            if (!currentImageBuffer) {
+                showMessageBox('No Image', 'Please load an image first to crop.');
+                return;
+            }
+            if (cropRect.width > 0 && cropRect.height > 0) {
+                const tempCanvas = document.createElement('canvas');
+                const tempCtx = tempCanvas.getContext('2d');
+
+                tempCanvas.width = cropRect.width;
+                tempCanvas.height = cropRect.height;
+
+                const sourceTempCanvas = document.createElement('canvas');
+                const sourceTempCtx = sourceTempCanvas.getContext('2d');
+                sourceTempCanvas.width = currentImageBuffer.width;
+                sourceTempCanvas.height = currentImageBuffer.height;
+                sourceTempCtx.putImageData(currentImageBuffer, 0, 0);
+
+                tempCtx.drawImage(
+                    sourceTempCanvas,
+                    cropRect.x,
+                    cropRect.y,
+                    cropRect.width,
+                    cropRect.height,
+                    0, 0,
+                    cropRect.width,
+                    cropRect.height
+                );
+
+                // Update originalImage and currentImageBuffer with the cropped content
+                originalImage.src = tempCanvas.toDataURL();
+                originalImage.onload = () => { // Ensure image is fully loaded before processing
+                    canvas.width = originalImage.width;
+                    canvas.height = originalImage.height;
+                    ctx.drawImage(originalImage, 0, 0);
+                    currentImageBuffer = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    currentScale = 1; // Reset zoom after crop
+                    imageOffsetX = 0; // Reset pan after crop
+                    imageOffsetY = 0; // Reset pan after crop
+                    resizeCanvasToFitContainer();
+                    redrawCanvasWithCurrentState();
+                    resetControls();
+                    updateStatus('Image cropped successfully.');
+                    updateZoomDisplay();
+                    updateImageInfo(imageNameDisplay.textContent.replace('Name: ', ''), `${originalImage.width}x${originalImage.height}`, imageCRSDisplay.textContent.replace('CRS: ', ''), imageBboxDisplay.textContent.replace('BBox: ', ''));
+                };
+                removeSelectionBox();
+            } else {
+                showMessageBox('Crop Error', 'Please select a valid area to crop first by dragging on the image.');
+            }
+        });
+        rotateButton.addEventListener('click', rotateImage);
+        flipHorizontalButton.addEventListener('click', flipHorizontal);
+        resetCanvasButton.addEventListener('click', resetCanvas);
+        sharpenButton.addEventListener('click', sharpenImage);
+        blurButton.addEventListener('click', gaussianBlurImage);
+        histogramEqualizationButton.addEventListener('click', histogramEqualization);
+
+        toggleMapButton.addEventListener('click', () => {
+            if (imageGeoData) { // Only toggle map if geo data is present
+                if (mapContainer.style.display === 'none' || mapContainer.style.display === '') {
+                    mapContainer.style.display = 'block';
+                    // Re-initialize map if it was removed or not yet initialized
+                    if (!map) {
+                        initializeMapWithGeoData(imageGeoData);
+                    }
+                    map.invalidateSize(); // Crucial for Leaflet map to render correctly when container becomes visible
+                    updateStatus('Interactive map displayed.');
+                } else {
+                    mapContainer.style.display = 'none';
+                    updateStatus('Interactive map hidden.');
+                }
+            } else {
+                showMessageBox('No Geo-referenced Image', 'The loaded image does not contain geographic information to display on a map. Please load a GeoTIFF file.');
+                updateStatus('Cannot display map: No geo-reference data.');
+            }
+        });
+
+        // --- Classification Logic ---
+        classifyButton.addEventListener('click', async () => {
+            if (!originalUploadedFile) {
+                showMessageBox('No Image', 'Please upload a TIF image first to classify.');
+                return;
+            }
+            if (!(originalUploadedFile.type === 'image/tiff' || originalUploadedFile.name.toLowerCase().endsWith('.tif') || originalUploadedFile.name.toLowerCase().endsWith('.tiff'))) {
+                showMessageBox('Invalid File Type', 'Please upload a TIF image for classification.');
+                return;
+            }
+
+            const classificationMethod = classificationMethodSelect.value;
+            const numClasses = numClassesInput.value;
+
+            classificationMessageDiv.style.display = 'none';
+            classificationResultsSection.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('image_file', originalUploadedFile);
+            formData.append('classification_method', classificationMethod);
+            formData.append('num_classes', numClasses);
+
+            try {
+                classificationMessageDiv.textContent = 'Classifying image... Please wait.';
+                classificationMessageDiv.className = 'message';
+                classificationMessageDiv.style.display = 'block';
+                updateStatus('Sending image for classification...');
+
+                const response = await fetch('http://127.0.0.1:8003/classify_image', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    classificationMessageDiv.textContent = data.message;
+                    classificationMessageDiv.className = 'message success';
+                    
+                    // Draw classified image onto the main canvas
+                    const classifiedTempImage = new Image();
+                    classifiedTempImage.onload = () => {
+                        canvas.width = classifiedTempImage.width;
+                        canvas.height = classifiedTempImage.height;
+                        ctx.drawImage(classifiedTempImage, 0, 0);
+                        currentImageBuffer = ctx.getImageData(0, 0, canvas.width, canvas.height); // Update buffer
+                        currentScale = 1; // Reset zoom/pan for classified image
+                        imageOffsetX = 0;
+                        imageOffsetY = 0;
+                        resizeCanvasToFitContainer();
+                        redrawCanvasWithCurrentState();
+                        updateStatus('Image classified and displayed.');
+                        updateZoomDisplay();
+                        resetControls(); // Reset general color controls
+                    };
+                    classifiedTempImage.src = `data:image/png;base64,${data.classified_image_base64}`;
+
+                    // Populate classification details table
+                    classificationTableBody.innerHTML = '';
+                    data.classification_info.breaks.forEach((upperValue, index) => {
+                        const row = classificationTableBody.insertRow();
+                        const colorCell = row.insertCell(0);
+                        const upperValueCell = row.insertCell(1);
+                        const labelCell = row.insertCell(2);
+
+                        const color = data.classification_info.colors[index]; // Color is RGB 0-1
+                        const colorHex = `#${Math.round(color[0]*255).toString(16).padStart(2, '0')}${Math.round(color[1]*255).toString(16).padStart(2, '0')}${Math.round(color[2]*255).toString(16).padStart(2, '0')}`;
+                        colorCell.innerHTML = `<span class="color-box" style="background-color: ${colorHex};"></span>`;
+
+                        upperValueCell.textContent = `<= ${upperValue.toFixed(3)}`; // Ensure consistent decimal places
+                        labelCell.textContent = data.classification_info.labels[index];
+                    });
+
+                    // Set download link for TIF
+                    downloadClassifiedTif.href = data.tif_download_path;
+                    downloadClassifiedTif.download = data.tif_download_path.split('/').pop();
+
+                    classificationResultsSection.style.display = 'block';
+
+                } else {
+                    classificationMessageDiv.textContent = `Error: ${data.error || 'Unknown error'}`;
+                    classificationMessageDiv.className = 'message error';
+                    updateStatus('Classification failed.');
+                }
+            } catch (error) {
+                console.error('Fetch error:', error);
+                classificationMessageDiv.textContent = `Network error: ${error.message}`;
+                classificationMessageDiv.className = 'message error';
+                updateStatus('Network error during classification.');
+            } finally {
+                classificationMessageDiv.style.display = 'block';
+            }
+        });
+
+
+        // Initial load logic
+        window.onload = function() {
+            // Try to load image from URL parameter (e.g., from chat page)
+            const params = new URLSearchParams(window.location.search);
+            const imageUrl = params.get('imageUrl');
+            if (imageUrl) {
+                loadImageOnCanvas(imageUrl, params.get('imageName') || 'Analyzed Image'); // Pass image name if available
+            } else {
+                showMessageBox('Welcome to SIMBA Editor!', 'Load an image to start editing. You can upload a local file or send one from the chat bot.');
+                updateStatus('Awaiting image upload...');
+                // Set default canvas size to container's initial size
+                const containerRect = canvasContainer.getBoundingClientRect();
+                canvas.width = containerRect.width;
+                canvas.height = containerRect.height;
+                ctx.fillStyle = '#1a1a2e'; // Dark background for empty canvas
+                ctx.fillRect(0,0,canvas.width,canvas.height);
+                // Prompt user to upload an image by clicking the button
+                imageNameDisplay.textContent = 'Name: No Image Loaded';
+                imageDimensionsDisplay.textContent = 'Dimensions: N/A';
+            }
+
+            // Global resize listener
+            window.addEventListener('resize', () => {
+                resizeCanvasToFitContainer();
+                redrawCanvasWithCurrentState();
+                if (map) {
+                    map.invalidateSize(); // Ensure map resizes if visible
+                }
+            });
+
+            // Initial resize and draw for empty canvas
+            resizeCanvasToFitContainer();
+            redrawCanvasWithCurrentState();
+            updateZoomDisplay(); // Initialize zoom display
+        };
+        
+        // --- Leaflet Map Initialization (from original editor1.html) ---
+        function initializeMapWithGeoData(geoData) {
+            if (map) {
+                map.remove(); // Remove existing map if it exists
+            }
+
+            // Calculate center and bounds
+            const bounds = [[geoData.minY, geoData.minX], [geoData.maxY, geoData.maxX]];
+            const centerLat = (geoData.minY + geoData.maxY) / 2;
+            const centerLon = (geoData.minX + geoData.maxX) / 2;
+
+            map = L.map('map').setView([centerLat, centerLon], 10); // Default zoom level 10
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            // Add a rectangle representing the image's bounding box
+            L.rectangle(bounds, {color: "#ff7800", weight: 2, fillOpacity: 0.1}).addTo(map);
+
+            map.fitBounds(bounds); // Zoom to fit the image bounds
+
+            updateStatus('Map initialized with image geographic data.');
+        }
+
+    </script>
+</body>
+</html> 

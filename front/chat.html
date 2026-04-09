@@ -1,0 +1,3660 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIMBA - Satellite Image Bot for Analysis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0a1a 0%, #0a0a1a 50%, #0a0a1a 100%);
+            color: #e2e8f0;
+        }
+
+        /* Planet Animation */
+        .planet-container {
+            position: relative;
+            width: 60px;
+            height: 60px;
+            perspective: 1000px;
+            transform-style: preserve-3d;
+        }
+
+        .planet {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle at 30% 30%,
+                    #4facfe 0%,
+                    #0396ff 30%,
+                    #0066cc 70%,
+                    #004499 100%);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow:
+                inset -6px -6px 12px rgba(0, 0, 0, 0.6),
+                inset 6px 6px 12px rgba(255, 255, 255, 0.2),
+                0 0 30px rgba(79, 172, 254, 0.5);
+            animation: rotate3d 12s linear infinite;
+            transform-style: preserve-3d;
+        }
+
+        .continent {
+            position: absolute;
+            background: linear-gradient(45deg,
+                    rgba(144, 238, 144, 0.5),
+                    rgba(34, 139, 34, 0.4));
+            border-radius: 40%;
+            box-shadow: inset 1px 1px 2px rgba(255, 255, 255, 0.3);
+            transform-style: preserve-3d;
+        }
+
+        .continent-1 {
+            width: 15px;
+            height: 12px;
+            top: 25%;
+            left: 30%;
+            transform: rotate(15deg) translateZ(1px);
+        }
+
+        .continent-2 {
+            width: 18px;
+            height: 9px;
+            top: 45%;
+            left: 40%;
+            transform: rotate(-20deg) translateZ(1px);
+        }
+
+        .continent-3 {
+            width: 12px;
+            height: 15px;
+            top: 60%;
+            left: 25%;
+            transform: rotate(40deg) translateZ(1px);
+        }
+
+        .ring {
+            position: absolute;
+            width: 54px;
+            height: 54px;
+            border: 3px solid transparent;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotateX(75deg) translateZ(-2px);
+            border-top: 3px solid rgba(79, 172, 254, 0.7);
+            border-bottom: 3px solid rgba(0, 242, 254, 0.7);
+            animation: rotate 8s linear infinite;
+            transform-style: preserve-3d;
+        }
+
+        .clouds {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) translateZ(2px);
+            background:
+                radial-gradient(circle at 60% 40%, transparent 40%, rgba(255, 255, 255, 0.3) 42%, transparent 44%),
+                radial-gradient(circle at 40% 60%, transparent 40%, rgba(255, 255, 255, 0.3) 42%, transparent 44%);
+            animation: rotate3d 10s linear infinite reverse;
+            transform-style: preserve-3d;
+        }
+
+        @keyframes rotate3d {
+            from {
+                transform: translate(-50%, -50%) rotate3d(0.5, 1, 0.2, 0deg);
+            }
+
+            to {
+                transform: translate(-50%, -50%) rotate3d(0.5, 1, 0.2, 360deg);
+            }
+        }
+
+        @keyframes rotate {
+            from {
+                transform: translate(-50%, -50%) rotateX(75deg) rotate(0deg);
+            }
+
+            to {
+                transform: translate(-50%, -50%) rotateX(75deg) rotate(360deg);
+            }
+        }
+
+        /* SIMBA text animation */
+        .simba-text {
+            background: linear-gradient(to right,
+                    #4facfe,
+                    #00f2fe,
+                    #4facfe);
+            background-size: 200% auto;
+            color: transparent;
+            background-clip: text;
+            -webkit-background-clip: text;
+            animation: shine 3s linear infinite;
+            text-shadow: 0 0 40px rgba(79, 172, 254, 0.4);
+        }
+
+        @keyframes shine {
+            to {
+                background-position: 200% center;
+            }
+        }
+
+        /* Custom scrollbar */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(30, 41, 59, 0.5);
+            border-radius: 4px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.7);
+            border-radius: 4px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.9);
+        }
+
+        /* Animation for loading dots */
+        .dot {
+            display: inline-block;
+            animation: loading 1.4s infinite;
+        }
+
+        .dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes loading {
+
+            0%,
+            100% {
+                opacity: 0.2;
+            }
+
+            50% {
+                opacity: 1;
+            }
+        }
+
+        /* Fade in animation for chat messages */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+
+        /* Glassmorphism effect */
+        .glass {
+            background: rgba(30, 41, 59, 0.3);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
+        /* Grid layout for fullscreen */
+        .app-grid {
+            display: grid;
+            grid-template-rows: auto 1fr auto auto;
+            grid-template-columns: 1fr 1.68fr auto;
+            grid-template-areas:
+                "header header header"
+                "vector main sidebar"
+                "footer footer footer"
+                "copyright copyright copyright";
+            height: 100vh;
+            gap: 1rem;
+            padding: 1rem;
+        }
+
+        /* Leaflet map cursor styles */
+        .leaflet-container {
+            cursor: grab !important;
+        }
+
+        .leaflet-container:active {
+            cursor: grabbing !important;
+        }
+
+        .leaflet-dragging .leaflet-container {
+            cursor: grabbing !important;
+        }
+
+        .app-header {
+            grid-area: header;
+        }
+
+        .app-vector {
+            grid-area: vector;
+            overflow: hidden;
+            max-height: calc(100vh - 200px);
+        }
+
+        .app-main {
+            grid-area: main;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .app-sidebar {
+            grid-area: sidebar;
+            width: 400px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            max-height: calc(100vh - 200px);
+        }
+
+        .app-footer {
+            grid-area: footer;
+        }
+
+        .copyright {
+            grid-area: copyright;
+            text-align: center;
+            padding: 0.5rem;
+            font-size: 0.8rem;
+            color: rgba(148, 163, 184, 0.7);
+        }
+
+        @media (max-width: 1024px) {
+            .app-grid {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr auto auto auto auto;
+                grid-template-areas:
+                    "header"
+                    "vector"
+                    "main"
+                    "sidebar"
+                    "footer"
+                    "copyright";
+            }
+
+            .app-vector {
+                width: 100%;
+                height: 300px;
+                /* Fixed height for mobile */
+            }
+
+            .app-sidebar {
+                width: 100%;
+                overflow-y: auto;
+                /* Allow scrolling within the sidebar on small screens */
+            }
+
+            .app-main {
+                grid-area: main;
+                /* Ensure main is in the 'main' grid area */
+            }
+
+            .app-sidebar {
+                grid-area: sidebar;
+                /* Ensure sidebar is in the 'sidebar' grid area */
+            }
+
+            /* Container for main chat and sidebar on small screens */
+            .main-sidebar-container {
+                display: flex;
+                flex-direction: column;
+                gap: 1rem;
+                /* Add some spacing between sections */
+            }
+
+            /* Ensure main and sidebar take full width on small screens */
+            .app-main,
+            .app-sidebar,
+            .app-vector {
+                width: 100%;
+                /* Ensure full width */
+            }
+
+            /* Adjust instructions panel position on small screens */
+            .instructions-panel {
+                left: 20px;
+                /* Add left margin */
+                right: 20px;
+                /* Add right margin */
+                width: auto;
+                /* Allow width to be determined by margins */
+            }
+        }
+
+        /* Button styles */
+        .btn-primary {
+            background: linear-gradient(45deg, #0ea5e9, #06b6d4);
+            transition: all 0.3s ease;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(45deg, #0284c7, #0891b2);
+            transform: translateY(-1px);
+            box-shadow: 0 10px 20px rgba(6, 182, 212, 0.3);
+        }
+
+        .btn-secondary {
+            background: rgba(51, 65, 85, 0.8);
+            transition: all 0.3s ease;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(51, 65, 85, 1);
+            transform: translateY(-1px);
+        }
+
+        /* Pulse animation */
+        .pulse-glow {
+            animation: pulse-glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            from {
+                box-shadow: 0 0 20px rgba(79, 172, 254, 0.4);
+            }
+
+            to {
+                box-shadow: 0 0 40px rgba(79, 172, 254, 0.8);
+            }
+        }
+
+        /* Chat message styles */
+        .user-message {
+            background: rgba(14, 165, 233, 0.2);
+            border-left: 4px solid #0ea5e9;
+            margin-right: 2rem;
+            margin-left: 0;
+            text-align: left;
+        }
+
+        .assistant-message {
+            background: rgba(20, 184, 166, 0.2);
+            border-left: 4px solid #14b8a6;
+            margin-left: 2rem;
+            margin-right: 0;
+            text-align: left;
+        }
+
+        .system-message {
+            background: rgba(51, 65, 85, 0.3);
+            text-align: center;
+            font-size: 0.9rem;
+            color: #94a3b8;
+        }
+
+        /* Analysis panel styles */
+        .analysis-container {
+            height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.7);
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+
+        .analysis-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .no-analysis {
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+
+        /* Message input style */
+        .message-input {
+            background: rgba(30, 41, 59, 0.5);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+
+        .message-input:focus {
+            outline: none;
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+        }
+
+        .message-input::placeholder {
+            color: #64748b;
+        }
+
+        /* Button styling */
+        .action-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            padding: 0.75rem;
+            transition: all 0.3s ease;
+            width: 48px;
+            height: 48px;
+            padding: 0;
+        }
+
+        .action-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Instructions panel */
+        .instructions-panel {
+            position: fixed;
+            top: 80px;
+            /* Adjust as needed - Increased to push it down */
+            right: 20px;
+            /* Adjust as needed */
+            width: 300px;
+            /* Adjust width as needed */
+            max-height: 80vh;
+            /* Limit height */
+            overflow-y: auto;
+            /* Add scroll if content overflows */
+            background: rgba(15, 23, 42, 0.95);
+            /* Slightly more opaque */
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            z-index: 1000;
+            /* Ensure it's above other content */
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .instructions-panel h2 {
+            color: #38bdf8;
+            /* Tailwind sky-400 */
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+            /* Tailwind slate-400/20 */
+        }
+
+        .instructions-panel ul {
+            color: #e2e8f0;
+            /* Tailwind slate-200 */
+            padding-left: 1.2rem;
+            line-height: 1.6;
+            font-size: 0.95rem;
+            list-style-type: disc;
+        }
+
+        .instructions-panel li {
+            margin-bottom: 0.4rem;
+        }
+
+        .toggle-sidebar-btn {
+            display: none;
+            /* Hide on desktop */
+            color: #94a3b8;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0.75rem;
+            border-radius: 50%;
+            transition: all 0.3s;
+        }
+
+        .toggle-sidebar-btn:hover {
+            color: #38bdf8;
+            background-color: rgba(56, 189, 248, 0.1);
+        }
+
+        .icon {
+            /* Base icon styles */
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            width: 30px;
+            /* Set icon size */
+            height: 30px;
+            /* Set icon size */
+            display: flex;
+            /* Use flex to center icon */
+            align-items: center;
+            justify-content: center;
+            color: white;
+            /* Set icon color */
+        }
+
+        /* Styles for stop processing button */
+        .stop-button {
+            background: linear-gradient(45deg, #38bdf8, #38bdf8);
+            color: white;
+        }
+
+        /* Style for image icons in buttons */
+        .button-icon {
+            display: block;
+            /* Ensure image is treated as a block for sizing */
+            /* The width and height are set inline for now, can be moved here */
+        }
+
+        /* Styles for file input button wrapper */
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            border-radius: 0.5rem;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            left: 0;
+        }
+
+        .file-input-button {
+            /* Base styles from mm.html's action-button */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            padding: 0;
+            transition: all 0.3s ease;
+            width: 48px;
+            height: 48px;
+            background-color: rgba(51, 65, 85, 0.8);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+        }
+
+        .file-input-button:hover {
+            background-color: rgba(51, 65, 85, 1);
+        }
+
+        /* Provided styles for file upload button */
+        .input-div {
+            position: relative;
+            width: 45px;
+            /* Maintain size */
+            height: 45px;
+            /* Maintain size */
+            border-radius: 50%;
+            border: 2px solid rgb(1, 235, 252);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            box-shadow: 0px 0px 100px rgb(1, 235, 252), inset 0px 0px 10px rgb(1, 235, 252), 0px 0px 5px rgb(255, 255, 255);
+            /* Re-apply flicker glow */
+            animation: flicker 2s linear infinite;
+            /* Re-apply flicker animation */
+            transition: none;
+            /* Remove transition for hover as animation will handle it */
+        }
+
+        /* Overriding .icon for the file upload button */
+        .input-div .icon {
+            color: rgb(1, 235, 252);
+            /* Applied specific icon color */
+            font-size: 2rem;
+            cursor: pointer;
+            animation: iconflicker 2s linear infinite;
+            /* Re-apply icon flicker animation */
+            width: auto;
+            height: auto;
+            transition: none;
+        }
+
+        .input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer !important;
+            z-index: 10;
+            /* Ensure input is clickable */
+        }
+
+        /* Hover effect for send button */
+        #sendBtn:hover {
+            border: 2px solid rgb(1, 235, 252);
+            /* Match hover border */
+            box-shadow: 0px 0px 100px rgb(1, 235, 252), inset 0px 0px 10px rgb(1, 235, 252), 0px 0px 5px rgb(255, 255, 255);
+            /* Match hover shadow */
+        }
+
+        /* Hover effect for send button icon */
+        #sendBtn:hover .icon {
+            color: rgba(1, 235, 252, 0.8);
+            /* Match hover color */
+        }
+
+        /* Styles for the new animated send button */
+        .button {
+            display: block;
+            position: relative;
+            width: 45px;
+            /* Adjusted size to match file input button */
+            height: 45px;
+            /* Adjusted size */
+            margin: 0;
+            overflow: hidden;
+            outline: none;
+            background-color: transparent;
+            cursor: pointer;
+            border: 0;
+        }
+
+        .button:before,
+        .button:after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            inset: 4px;
+            /* Adjusted inset to fit 45px size */
+        }
+
+        .button:before {
+            border: 3px solid #f0eeef;
+            /* Adjusted border thickness */
+            transition: opacity 0.4s cubic-bezier(0.77, 0, 0.175, 1) 80ms,
+                transform 0.5s cubic-bezier(0.455, 0.03, 0.515, 0.955) 80ms;
+        }
+
+        .button:after {
+            border: 3px solid #96daf0;
+            /* Adjusted border thickness and color */
+            transform: scale(1.3);
+            transition: opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1),
+                transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            opacity: 0;
+        }
+
+        .button:hover:before,
+        .button:focus:before {
+            opacity: 0;
+            transform: scale(0.7);
+            transition: opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1),
+                transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .button:hover:after,
+        .button:focus:after {
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 0.4s cubic-bezier(0.77, 0, 0.175, 1) 80ms,
+                transform 0.5s cubic-bezier(0.455, 0.03, 0.515, 0.955) 80ms;
+        }
+
+        .button-box {
+            display: flex;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .button-elem {
+            display: block;
+            width: 20px;
+            /* Icon size */
+            height: 20px;
+            /* Icon size */
+            margin: 11px 12.5px;
+            /* Adjusted margin to center icon in 45px button */
+            transform: rotate(0deg);
+            /* Keep arrow pointing right */
+            fill: #f0eeef;
+            /* Icon color */
+        }
+
+        .button:hover .button-box,
+        .button:focus .button-box {
+            transition: 0.4s;
+            transform: translateX(-45px);
+            /* Adjusted translate distance to match button width */
+        }
+
+        /* Styles for the download link button */
+        a#downloadBtn {
+            color: rgba(255, 255, 255, 0.692);
+            padding: 10px 15px;
+            display: flex;
+            justify-content: center;
+            /* Center content */
+            align-items: center;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.397);
+            background: rgba(255, 255, 255, 0.068);
+            overflow: hidden;
+            font-size: 0.9rem;
+            font-weight: 600;
+            gap: 8px;
+            border-radius: 5px;
+            /* Removed margin: 0 5px; to allow flexbox to handle spacing */
+            transition: 0.2s;
+            border: 1px solid transparent;
+            text-decoration: none;
+            /* Remove underline from link */
+        }
+
+        a#downloadBtn:hover {
+            border-color: rgba(255, 255, 255, 0.623);
+            background: linear-gradient(to bottom,
+                    rgba(255, 255, 255, 0.144),
+                    rgba(255, 255, 255, 0.247),
+                    rgba(255, 255, 255, 0.39));
+            box-shadow: 0 6px rgba(255, 255, 255, 0.623);
+            transform: translateY(-6px);
+        }
+
+        a#downloadBtn:active {
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+
+        /* New modern download button styles */
+        .download-button {
+            position: relative;
+            width: 100%;
+            padding: 12px 20px;
+            margin: 8px 0;
+            background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3);
+        }
+
+        .download-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .download-button:hover::before {
+            left: 100%;
+        }
+
+        .download-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(14, 165, 233, 0.4);
+            background: linear-gradient(135deg, #0284c7 0%, #0891b2 100%);
+        }
+
+        .download-button:active {
+            transform: translateY(0);
+            box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3);
+        }
+
+        .download-button .icon {
+            font-size: 18px;
+            transition: transform 0.3s ease;
+        }
+
+        .download-button:hover .icon {
+            transform: translateY(-1px);
+        }
+
+        /* PNG download button specific styling */
+        .download-button.png {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+        }
+
+        .download-button.png:hover {
+            box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4);
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+        }
+
+        /* TIF download button specific styling */
+        .download-button.tif {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+        }
+
+        .download-button.tif:hover {
+            box-shadow: 0 8px 25px rgba(139, 92, 246, 0.4);
+            background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+        }
+
+        /* Disabled state */
+        .download-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .download-button:disabled:hover {
+            transform: none;
+            box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3);
+        }
+
+        /* Additional button effects */
+        .download-button {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .download-button::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .download-button:active::after {
+            width: 300px;
+            height: 300px;
+        }
+
+        /* Button container styling */
+        .download-buttons-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        /* Responsive design for buttons */
+        @media (max-width: 768px) {
+            .download-button {
+                padding: 10px 16px;
+                font-size: 13px;
+            }
+
+            .download-button .icon {
+                font-size: 16px;
+            }
+        }
+
+        /* Fullscreen map styles */
+        .fullscreen-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 9999;
+            display: none;
+            backdrop-filter: blur(5px);
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .fullscreen-overlay.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .fullscreen-map-container {
+            width: 95vw;
+            height: 90vh;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            animation: scaleIn 0.3s ease-out;
+        }
+
+        .fullscreen-header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .fullscreen-close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background-color 0.3s;
+        }
+
+        .fullscreen-close-btn:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .fullscreen-map {
+            width: 100%;
+            height: calc(100% - 60px);
+            position: relative;
+        }
+
+        @keyframes scaleIn {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        /* Update fullscreen button icon when active */
+        .fullscreen-btn-active .fas.fa-expand:before {
+            content: "\f066";
+            /* compress icon */
+        }
+
+        /* Styles for the red stop button */
+        #stopBtn:before {
+            border: 3px solid #0284c7;
+            /* Red border color */
+        }
+
+        #stopBtn:after {
+            border: 3px solid #0284c7;
+            /* Darker red glow color */
+            transform: scale(1.3);
+            opacity: 0;
+        }
+
+        #stopBtn:hover:before,
+        #stopBtn:focus:before {
+            opacity: 0;
+            transform: scale(0.7);
+        }
+
+        #stopBtn:hover:after,
+        #stopBtn:focus:after {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        #stopBtn .button-elem {
+            fill: #0284c7;
+            /* Red icon color */
+        }
+
+        /* Style for the file upload button icon */
+        #fileUploadButtonContainer .button-elem {
+            fill: #f0eeef;
+            /* Icon color (off-white) */
+        }
+
+        /* Remove outline/border from file upload button */
+        #fileUploadButtonContainer {
+            border: none !important;
+            outline: none !important;
+            box-shadow: none !important;
+        }
+
+        /* Loading animation styles */
+        .svg-frame {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            transform-style: preserve-3d;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .svg-frame svg {
+            position: absolute;
+            transition: 0.5s;
+            z-index: calc(1 - (0.2 * var(--j)));
+            transform-origin: center;
+            width: 344px;
+            height: 344px;
+            fill: none;
+        }
+
+        .svg-frame:hover svg {
+            transform: rotate(10deg) skew(15deg) translateX(calc(45px * var(--i))) translateY(calc(-35px * var(--i)));
+        }
+
+        .svg-frame svg #center {
+            transition: 0.5s;
+            transform-origin: center;
+        }
+
+        .svg-frame:hover svg #center {
+            transform: rotate(-30deg) translateX(45px) translateY(-3px);
+        }
+
+        #out2 {
+            animation: rotate16 2s ease-in-out infinite alternate;
+            transform-origin: center;
+            stroke: white;
+        }
+
+        #out3 {
+            animation: rotate16 2s ease-in infinite normal;
+            transform-origin: center;
+            stroke: #ff0;
+        }
+
+        #inner3,
+        #inner1 {
+            animation: rotate16 0.5s ease-in-out infinite alternate;
+            transform-origin: center;
+        }
+
+        #center1 {
+            fill: #ff0;
+            animation: rotate16 0.5s ease-out infinite normal;
+            transform-origin: center;
+        }
+
+        @keyframes rotate16 {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-animation {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1000;
+        }
+
+        /* Inline loading animation styles */
+        .inline-loading-animation {
+            display: inline-block;
+            vertical-align: middle;
+            width: 50px;
+            /* Smaller width */
+            height: 50px;
+            /* Smaller height */
+            margin-left: 10px;
+            /* Add some spacing */
+        }
+
+        .inline-loading-animation .svg-frame {
+            width: 50px;
+            /* Match container size */
+            height: 50px;
+            /* Match container size */
+        }
+
+        .inline-loading-animation .svg-frame svg {
+            width: 50px;
+            /* Match container size */
+            height: 50px;
+            /* Match container size */
+            transform: none !important;
+            /* Disable hover transform */
+        }
+
+        .inline-loading-animation .svg-frame:hover svg {
+            transform: none !important;
+            /* Disable hover transform */
+        }
+
+        .inline-loading-animation .svg-frame svg #center {
+            transform: none !important;
+            /* Disable hover transform */
+        }
+
+        .inline-loading-animation .svg-frame:hover svg #center {
+            transform: none !important;
+            /* Disable hover transform */
+        }
+
+        .inline-loading-animation .button-elem {
+            margin: 0;
+            /* Remove margin from button-elem if present */
+        }
+
+        .inline-loading-animation .svg-frame svg circle#center1 {
+            r: 10;
+            /* Make center circle smaller */
+            fill: #00f2fe;
+            /* Use a blue color for the dot */
+            animation: loading 1.4s infinite;
+            /* Use dot animation for center */
+        }
+
+        .inline-loading-animation .svg-frame svg #out2,
+        .inline-loading-animation .svg-frame svg #out3,
+        .inline-loading-animation .svg-frame svg #inner1,
+        .inline-loading-animation .svg-frame svg #inner3 {
+            animation-duration: 1s;
+            /* Speed up rotation */
+        }
+
+        @keyframes loading {
+
+            /* Reuse the dot loading animation */
+            0%,
+            100% {
+                opacity: 0.2;
+            }
+
+            50% {
+                opacity: 1;
+            }
+        }
+
+        /* New Spinner Animation */
+        .spinner {
+            width: 22px;
+            /* Slightly larger size */
+            height: 22px;
+            /* Slightly larger size */
+            --clr: rgb(0, 242, 254);
+            /* Cyan color from SIMBA theme */
+            --clr-alpha: rgba(0, 242, 254, 0.1);
+            /* Transparent cyan */
+            animation: spinner 1.6s infinite ease;
+            transform-style: preserve-3d;
+        }
+
+        .spinner>div {
+            background-color: transparent;
+            /* Make the cube faces transparent */
+            height: 100%;
+            /* Set to 100% to reduce space between faces */
+            position: absolute;
+            width: 100%;
+            /* Set to 100% to reduce space between faces */
+            border: 3.5px solid var(--clr);
+            /* Keep border for now */
+        }
+
+        .spinner div:nth-of-type(1) {
+            transform: translateZ(-11px) rotateY(180deg);
+            /* Scale transform for 22px container */
+        }
+
+        .spinner div:nth-of-type(2) {
+            transform: rotateY(-270deg) translateX(11px);
+            /* Scale transform for 22px container */
+            transform-origin: top right;
+        }
+
+        .spinner div:nth-of-type(3) {
+            transform: rotateY(270deg) translateX(-11px);
+            /* Scale transform for 22px container */
+            transform-origin: center left;
+        }
+
+        .spinner div:nth-of-type(4) {
+            transform: rotateX(90deg) translateY(-11px);
+            /* Scale transform for 22px container */
+            transform-origin: top center;
+        }
+
+        .spinner div:nth-of-type(5) {
+            transform: rotateX(-90deg) translateY(11px);
+            /* Scale transform for 22px container */
+            transform-origin: bottom center;
+        }
+
+        .spinner div:nth-of-type(6) {
+            transform: translateZ(11px);
+            /* Scale transform for 22px container */
+        }
+
+        @keyframes spinner {
+            0% {
+                transform: rotate(45deg) rotateX(-25deg) rotateY(25deg);
+            }
+
+            50% {
+                transform: rotate(45deg) rotateX(-385deg) rotateY(25deg);
+            }
+
+            100% {
+                transform: rotate(45deg) rotateX(-385deg) rotateY(385deg);
+            }
+        }
+
+        /* Corner Fade Loader Animation */
+        .loader {
+            width: 20px;
+            /* Adjusted size for inline */
+            height: 20px;
+            /* Adjusted size for inline */
+            color: #00f2fe;
+            /* Using cyan color from SIMBA theme */
+            position: relative;
+            background: radial-gradient(7.5px, currentColor 94%, #0000);
+            /* Adjusted size */
+            margin-left: -25px;
+            /* Align with the left edge */
+        }
+
+        .loader:before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: radial-gradient(6.75px at bottom right, #0000 94%, currentColor) top left,
+                radial-gradient(6.75px at bottom left, #0000 94%, currentColor) top right,
+                radial-gradient(6.75px at top right, #0000 94%, currentColor) bottom left,
+                radial-gradient(6.75px at top left, #0000 94%, currentColor) bottom right;
+            background-size: 15px 15px;
+            /* Adjusted size */
+            background-repeat: no-repeat;
+            animation: loader 1.5s infinite cubic-bezier(0.3, 1, 0, 1);
+        }
+
+        @keyframes loader {
+            33% {
+                inset: -7.5px;
+                /* Adjusted size */
+                transform: rotate(0deg);
+            }
+
+            66% {
+                inset: -7.5px;
+                /* Adjusted size */
+                transform: rotate(90deg);
+            }
+
+            100% {
+                inset: 0;
+                transform: rotate(90deg);
+            }
+        }
+
+        /* Responsive adjustments for smaller screens */
+        @media (max-width: 768px) {
+            .app-header h1 {
+                font-size: 1.8rem !important;
+                /* Smaller font for title */
+            }
+
+            .app-header p {
+                font-size: 0.9rem !important;
+                /* Smaller font for subtitle */
+            }
+
+            .app-grid {
+                padding: 0.5rem;
+                /* Reduce padding on mobile */
+                gap: 0.5rem;
+                /* Reduce gap on mobile */
+            }
+
+            .app-header>div,
+            #chatContainer,
+            .app-sidebar>div,
+            .app-footer>div {
+                padding: 1rem !important;
+                /* Standardize padding */
+            }
+
+            /* Make footer input and buttons stack on mobile */
+            footer .flex {
+                flex-wrap: wrap;
+                gap: 0.5rem;
+            }
+
+            .message-input {
+                flex-basis: 100%;
+                /* Make input take full width */
+                margin-bottom: 0.5rem;
+            }
+
+            .button {
+                flex-grow: 1;
+                /* Allow buttons to fill the space */
+            }
+
+            .analysis-container {
+                height: 250px;
+                /* Reduce analysis image height */
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .app-sidebar {
+                display: none;
+            }
+
+            .app-sidebar.sidebar-visible {
+                display: block;
+                /* Show the sidebar */
+            }
+
+            .toggle-sidebar-btn {
+                display: inline-block;
+                /* Show on mobile */
+            }
+        }
+    </style>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+</head>
+
+<body>
+    <div id="instructions" class="instructions-panel glass" style="display: none;">
+        <h2
+            style="color: #38bdf8; font-weight: 600; font-size: 1.1rem; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid rgba(148, 163, 184, 0.2);">
+            Instructions:</h2>
+        <ul style="color: #e2e8f0; padding-left: 1.2rem; line-height: 1.6; font-size: 0.95rem;">
+            <li style="margin-bottom: 0.4rem;">Upload images using the "📷" button.</li>
+            <li style="margin-bottom: 0.4rem;">Type analysis commands (e.g., "Calculate NDVI").</li>
+            <li style="margin-bottom: 0.4rem;">Supported indices: NDVI, NDWI, EVI, SAVI, GCI, ARVI, GNDVI, MSAVI, OSAVI,
+                NDRE, RECI, SIPI, CVI, VARI, GLI, AVI, LAI, MNDWI, AWEI_nsh, AWEI_sh, WRI, NDBI, NDMI, COMPOSITE.</li>
+            <li style="margin-bottom: 0.4rem;">Combine indices for composite analyses.</li>
+            <li style="margin-bottom: 0.4rem;">Download results using the download button.</li>
+        </ul>
+    </div>
+    <div class="app-grid">
+        <!-- Header -->
+        <header class="app-header glass rounded-lg relative">
+
+            <div class="flex items-center justify-between p-6"
+                style="display: flex; align-items: center; justify-content: space-between; padding: 1.5rem;">
+                <div class="planet-container">
+                    <div class="planet pulse-glow">
+                        <div class="continent continent-1"></div>
+                        <div class="continent continent-2"></div>
+                        <div class="continent continent-3"></div>
+                    </div>
+                    <div class="ring"></div>
+                    <div class="clouds"></div>
+                </div>
+
+                <div style="text-align: center; flex: 1;">
+                    <h1 style="font-size: 2.5rem; font-weight: bold; margin-bottom: 0.5rem;" class="simba-text">
+                        SIMBA
+                    </h1>
+                    <p style="color: #94a3b8; font-size: 1.125rem;">Satellite Image Bot for Analysis</p>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <button id="toggleSidebarBtn" class="toggle-sidebar-btn" title="Show/Hide Analysis Panel">
+                        <i class="fas fa-chart-bar" style="font-size: 1.2rem;"></i>
+                    </button>
+                    <button onclick="toggleInstructions()"
+                        style="color: #94a3b8; padding: 1rem; border-radius: 9999px; background: none; border: none; cursor: pointer; transition: color 0.3s;"
+                        onmouseover="this.style.color='#38bdf8'" onmouseout="this.style.color='#94a3b8'"
+                        title="Show Instructions">
+                        <span class="icon">?</span>
+                    </button>
+                </div>
+            </div>
+
+
+        </header>
+
+        <!-- Vector Map Area -->
+        <aside class="app-vector">
+            <div class="glass rounded-lg h-full"
+                style="height: 100%;width: 400px; ; display: flex; flex-direction: column; border-radius: 0.5rem;">
+                <div
+                    style="padding: 1rem; border-bottom: 1px solid rgba(148, 163, 184, 0.2); display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="font-size: 1.25rem; font-weight: 600; color: #38bdf8;"> analysis result (vector)</h3>
+                    <button id="fullscreenBtn" onclick="toggleFullscreen()" style="
+                        background: rgba(56, 189, 248, 0.1);
+                        border: 1px solid rgba(56, 189, 248, 0.3);
+                        color: #38bdf8;
+                        padding: 0.5rem;
+                        border-radius: 0.5rem;
+                        cursor: pointer;
+                        transition: all 0.3s ease;
+                        font-size: 1rem;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                    " onmouseover="this.style.background='rgba(56, 189, 248, 0.2)'; this.style.transform='scale(1.05)'"
+                        onmouseout="this.style.background='rgba(56, 189, 248, 0.1)'; this.style.transform='scale(1)'"
+                        title="تكبير الخريطة">
+                        <i class="fas fa-expand" style="font-size: 1rem;"></i>
+                    </button>
+                    <button id="uploadGeoJSONBtn" title="Upload GeoJSON" style="
+                        background: rgba(79, 172, 254, 0.1);
+                        border: 1px solid rgba(79, 172, 254, 0.3);
+                        color: #4facfe;
+                        padding: 0.5rem;
+                        border-radius: 0.5rem;
+                        cursor: pointer;
+                        transition: all 0.3s ease;
+                        font-size: 1rem;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        margin-left: 0.5rem;
+                    " onmouseover="this.style.background='rgba(79, 172, 254, 0.2)'; this.style.transform='scale(1.05)'"
+                        onmouseout="this.style.background='rgba(79, 172, 254, 0.1)'; this.style.transform='scale(1)'">
+                        <i class="fas fa-file-upload" style="font-size: 1rem;"></i>
+                    </button>
+                    <button id="downloadHydrologicalModelBtn" title="Download Hydrological Model ZIP" style="
+                        background: rgba(79, 172, 254, 0.1);
+                        border: 1px solid rgba(79, 172, 254, 0.3);
+                        color: #4facfe;
+                        padding: 0.5rem;
+                        border-radius: 0.5rem;
+                        cursor: pointer;
+                        transition: all 0.3s ease;
+                        font-size: 1rem;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        margin-left: 0.5rem;
+                    " onmouseover="this.style.background='rgba(79, 172, 254, 0.2)'; this.style.transform='scale(1.05)'"
+                        onmouseout="this.style.background='rgba(79, 172, 254, 0.1)'; this.style.transform='scale(1)'">
+                        <i class="fas fa-water" style="font-size: 1rem;"></i>
+                    </button>
+                    <button id="toggleGeoJSONLayerBtn" title="Toggle GeoJSON Layer" style="
+                        background: rgba(79, 172, 254, 0.1);
+                        border: 1px solid rgba(79, 172, 254, 0.3);
+                        color: #4facfe;
+                        padding: 0.5rem;
+                        border-radius: 0.5rem;
+                        cursor: pointer;
+                        transition: all 0.3s ease;
+                        font-size: 1rem;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        margin-left: 0.5rem;
+                    " onmouseover="this.style.background='rgba(79, 172, 254, 0.2)'; this.style.transform='scale(1.05)'"
+                        onmouseout="this.style.background='rgba(79, 172, 254, 0.1)'; this.style.transform='scale(1)'">
+                        <i class="fas fa-layer-group" style="font-size: 1rem;"></i>
+                    </button>
+                    <input type="file" id="geojsonFileInput" accept=".geojson,.json" style="display:none" />
+                </div>
+                <div style="flex-grow: 1; padding: 1rem;">
+                    <div id="vectorMapContainer"
+                        style="height: 100%;  border-radius: 0.5rem; overflow: hidden; position: relative;">
+                        <div id="vectorMap"
+                            style="width: 100%; height: 100%; position: absolute; top: 0; left: 0; cursor: grab;"></div>
+                        <div id="noVectorData"
+                            style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.7); color: #64748b; font-size: 0.9rem; z-index: 10;">
+                            No vector data available
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="app-main" style="flex: 1; width: 100%;">
+            <div class="glass rounded-lg h-full"
+                style="height: 100%; display: flex; flex-direction: column; border-radius: 0.5rem; flex:1; width:100%;">
+
+                <div style="padding: 1rem; border-bottom: 1px solid rgba(148, 163, 184, 0.2);">
+                    <h3 style="font-size: 1.25rem; font-weight: 600; color: #38bdf8;">ask simba</h3>
+                </div>
+
+                <div id="chatContainer" class="custom-scroll fade-in"
+                    style="flex: 1; padding: 1.5rem; overflow-y: auto; position: relative; min-height: 0; max-height: calc(100vh - 300px);">
+                    <div class="system-message fade-in"
+                        style="padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem;">
+                        Welcome to SIMBA. Start by uploading images or sending a message.
+                    </div>
+                </div>
+            </div>
+        </main>
+
+
+
+        <!-- Sidebar -->
+        <aside class="app-sidebar">
+            <div class="glass rounded-lg h-full"
+                style="height: 100%; display: flex; flex-direction: column; border-radius: 0.5rem;">
+                <div
+                    style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border-bottom: 1px solid rgba(148, 163, 184, 0.2);">
+                    <h2 style="font-size: 1.25rem; font-weight: 600; color: #38bdf8;"> Analysis Results (Raster) </h2>
+                    <div style="display: flex; gap: 12px; align-items: center;">
+                        <a id="downloadBtn" class="icon-button" style="display: flex;" title="Download PNG Result">
+                            <i class="fas fa-file-image"></i>
+                        </a>
+                        <a id="downloadTifBtn" class="icon-button" style="display: flex;" title="Download TIF Result">
+                            <i class="fas fa-file-archive"></i>
+                        </a>
+                        <button id="deleteImageBtn" onclick="deleteAnalysisImage()"
+                            style="background: none; border: none; color: #f87171; padding: 0.5rem; border-radius: 9999px; cursor: pointer; transition: all 0.3s;"
+                            onmouseover="this.style.color='#ef4444'; this.style.backgroundColor='rgba(239, 68, 68, 0.1)';"
+                            onmouseout="this.style.color='#f87171'; this.style.backgroundColor='transparent';"
+                            title="Delete Image">
+                            <span class="icon">×</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div style="flex: 1; padding: 1rem; overflow: hidden; display: flex; flex-direction: column;">
+                    <div id="analysisResult" class="analysis-container"
+                        style="flex: 1; margin-bottom: 1rem; border: 1px solid rgba(148, 163, 184, 0.2); overflow-y: auto;">
+                        <p class="no-analysis">No analysis image available</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Footer Input Area -->
+        <footer class="app-footer">
+            <div class="glass rounded-lg" style="padding: 1rem; border-radius: 0.5rem;">
+                <div style="display: flex; gap: 0.75rem; align-items: flex-end;">
+                    <input type="text" id="messageInput"
+                        placeholder="Type your GIS analysis command (e.g., 'Calculate NDVI', 'Show NDWI map')..."
+                        class="message-input" style="flex-grow: 1;" />
+
+                    <button class="button" id="fileUploadButtonContainer" title="Upload Image">
+                        <div class="button-box">
+                            <input class="input" name="file" type="file" id="fileInput" accept="image/*" multiple
+                                onchange="handleFileChange(event)">
+                            <svg class="button-elem" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path
+                                    d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z">
+                                </path>
+                                <circle cx="12" cy="13" r="4"></circle>
+                            </svg>
+                        </div>
+                    </button>
+
+                    <button class="button" id="sendBtn" title="Send Message" disabled>
+                        <div class="button-box">
+                            <svg class="button-elem" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+                                <path
+                                    d="M160 160h576v192h128V160q0-26-19-45t-45-19H160q-26 0-45 19t-19 45v704q0 26 19 45t45 19h384v-128H160V160zm448 608l-160-160 96-96 224 224-224 224-96-96 160-160z" />
+                            </svg>
+                        </div>
+                    </button>
+
+                    <button class="button" id="stopBtn" onclick="stopProcessing()" style="display: none;"
+                        title="Stop Processing">
+                        <div class="button-box">
+                            <svg class="button-elem" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M3 3h18v18H3z" />
+                            </svg>
+                        </div>
+                    </button>
+                    <button class="button" id="open-editor-btn" title="فتح الإديتور">
+                        <div class="button-box">
+                            <svg class="button-elem" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path
+                                    d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+                            </svg>
+                        </div>
+                    </button>
+
+                    <button class="button" id="hydrologicalBtn" title="عرض خريطة التحليل الهيدرولوجي"
+                        onclick="showHydrologicalMap()">
+                        <div class="button-box">
+                            <svg class="button-elem" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path
+                                    d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+                            </svg>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </footer>
+
+        <!-- Copyright -->
+        <div class="copyright">
+            SIMBA © 2025 | Advanced Satellite Image Analysis Tool
+        </div>
+    </div>
+
+    <div id="dark-map-overlay"
+        style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(20,20,20,0.95); z-index:9999;">
+        <div style="position:absolute; top:10px; right:20px;">
+            <button onclick="document.getElementById('dark-map-overlay').style.display='none'">إغلاق</button>
+        </div>
+        <div id="map"
+            style="width:90vw; height:80vh; margin:40px auto 0 auto; border-radius:10px; box-shadow:0 0 20px #000;">
+        </div>
+    </div>
+
+    <!-- Fullscreen Map Overlay -->
+    <div id="fullscreenOverlay" class="fullscreen-overlay">
+        <div class="fullscreen-map-container">
+            <div class="fullscreen-header">
+                <span>🗺️ خريطة التحليل المتجه - وضع التكبير</span>
+                <button class="fullscreen-close-btn" onclick="toggleFullscreen()">×</button>
+            </div>
+            <div id="fullscreenMap" class="fullscreen-map"></div>
+        </div>
+    </div>
+
+    <script>
+        // Function to trigger the hidden file input
+        function selectFiles() {
+            document.getElementById('fileInput').click();
+        }
+
+
+
+        // Handle file selection change
+        function handleFileChange(event) {
+            const imageInput = document.getElementById('fileInput');
+            const sendButton = document.getElementById('sendBtn');
+            // Enable send button if files are selected, even if message is empty
+            sendButton.disabled = false; // Will be re-evaluated by input listener if text is typed
+            // Optionally add a system message to the chat
+            if (imageInput.files.length > 0) {
+                addMessage('system', `Images selected: ${Array.from(imageInput.files).map(file => file.name).join(', ')}`);
+            }
+        }
+
+        // Toggle instructions panel
+        function toggleInstructions() {
+            const instructions = document.getElementById('instructions');
+            if (instructions) {
+                const isHidden = instructions.style.display === 'none' || instructions.style.display === '';
+                instructions.style.display = isHidden ? 'block' : 'none';
+
+                if (isHidden) {
+                    // Add event listener to close on outside click
+                    document.addEventListener('click', closeInstructionsOnClickOutside);
+                } else {
+                    // Remove event listener when closed
+                    document.removeEventListener('click', closeInstructionsOnClickOutside);
+                }
+            }
+        }
+
+        function closeInstructionsOnClickOutside(event) {
+            const instructions = document.getElementById('instructions');
+            const instructionsButton = document.querySelector('button[onclick="toggleInstructions()"]');
+
+            // Check if the click is outside the instructions panel and the button
+            if (instructions && instructionsButton && !instructions.contains(event.target) && !instructionsButton.contains(event.target)) {
+                instructions.style.display = 'none';
+                document.removeEventListener('click', closeInstructionsOnClickOutside);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // State variables
+            let isProcessing = false;
+            let hasAnalysisImage = false;
+            let typingInterval = null;
+
+            // DOM Elements
+            const messageInput = document.getElementById('messageInput');
+            const sendButton = document.getElementById('sendBtn');
+            const stopButton = document.getElementById('stopBtn');
+            const imageInput = document.getElementById('fileInput');
+            const downloadButton = document.getElementById('downloadBtn');
+            const downloadTifButton = document.getElementById('downloadTifBtn');
+            const deleteImageButton = document.getElementById('deleteImageBtn');
+            const analysisImageContainer = document.getElementById('analysisImageContainer') || document.getElementById('analysisResult');
+            const analysisTitle = document.getElementById('analysisTitle');
+            const chatContainer = document.getElementById('chatContainer') || document.getElementById('response');
+            const fileUploadButtonContainer = document.getElementById('fileUploadButtonContainer');
+
+            const toggleSidebarBtn = document.getElementById('toggleSidebarBtn');
+            const appSidebar = document.querySelector('.app-sidebar');
+
+            if (toggleSidebarBtn && appSidebar) {
+                toggleSidebarBtn.addEventListener('click', () => {
+                    const isVisible = appSidebar.classList.toggle('sidebar-visible');
+                    if (isVisible) {
+                        setTimeout(() => {
+                            appSidebar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 100);
+                    }
+                });
+            }
+
+            // Input event listeners
+            messageInput.addEventListener('input', function () {
+                console.log('sendButton.disabled:', sendButton.disabled);
+                sendButton.disabled = this.value.trim() === '' || isProcessing;
+            });
+
+            imageInput.addEventListener('change', function () {
+                console.log('imageInput change event. Files selected:', this.files.length);
+                // Update the image button's appearance or add a message if needed
+                if (this.files.length > 0) {
+                    // Optionally update the image icon or add a message
+                    addMessage('system', `Images selected: ${Array.from(this.files).map(file => file.name).join(', ')}`);
+                } else {
+                    // Optionally reset the image icon or add a message
+                }
+                // Enable send button if files are selected, even if message is empty
+                console.log('isProcessing:', isProcessing);
+                sendButton.disabled = false; // Will be re-evaluated by input listener if text is typed
+                console.log('sendButton.disabled:', sendButton.disabled);
+            });
+
+            deleteImageButton.addEventListener('click', function () {
+                analysisImageContainer.innerHTML = '<p style="color: #888; text-align: center;">No image available</p>';
+                hasAnalysisImage = false;
+                deleteImageButton.style.display = 'none';
+                downloadButton.style.display = 'none';
+                downloadTifButton.style.display = 'none';
+                analysisTitle.textContent = 'Analysis Result';
+
+                // Clear hydrological data and hide buttons
+                currentGeoJSONData = null;
+                document.getElementById('hydrologicalBtn').style.display = 'none';
+                const downloadHydrologicalBtn = document.getElementById('downloadHydrologicalBtn');
+                if (downloadHydrologicalBtn) {
+                    downloadHydrologicalBtn.style.display = 'none';
+                }
+
+                addMessage('system', 'Analysis image deleted.');
+            });
+
+            stopButton.addEventListener('click', function () {
+                if (typingInterval) {
+                    clearInterval(typingInterval);
+                    typingInterval = null;
+                }
+                setProcessing(false);
+                addMessage('system', 'Analysis process stopped.');
+            });
+
+            sendButton.addEventListener('click', sendMessage);
+
+            messageInput.addEventListener('keypress', async function (e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!messageInput.disabled && messageInput.value.trim() !== '') {
+                        await sendMessage();
+                    }
+                }
+            });
+
+            downloadButton.addEventListener('click', function () {
+                const img = analysisImageContainer.querySelector('img');
+                if (img) {
+                    const link = document.createElement('a');
+                    link.href = img.src;
+                    let fileName = 'analysis_result.png';
+                    const title = analysisTitle.textContent.toUpperCase();
+                    const indicators = [
+                        'NDVI', 'NDWI', 'EVI', 'SAVI', 'GCI', 'ARVI', 'GNDVI', 'MSAVI',
+                        'OSAVI', 'NDRE', 'RECI', 'SIPI', 'CVI', 'VARI', 'GLI', 'AVI', 'LAI', 'MNDWI',
+                        'AWEI_nsh', 'AWEI_sh', 'WRI', 'NDBI', 'NDMI', 'COMPOSITE', "HYROLOGICAL MODEL"
+                    ];
+                    for (const indicator of indicators) {
+                        if (title.includes(indicator)) {
+                            fileName = `${indicator.toLowerCase()}_result.png`;
+                            break;
+                        }
+                    }
+                    link.download = fileName;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    addMessage('system', 'Download started...');
+                }
+            });
+
+            downloadTifButton.addEventListener('click', async function () {
+                try {
+                    // جلب الملف من السيرفر
+                    const response = await fetch('http://127.0.0.1:8002/get_tif/latest_zip')
+                    if (!response.ok) throw new Error('Failed to download TIF file');
+
+                    // استخراج اسم الملف من الهيدر
+                    const contentDisposition = response.headers.get('content-disposition');
+                    let fileName = 'analysis_result.tif';
+                    if (contentDisposition) {
+                        const matches = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/.exec(contentDisposition);
+                        if (matches && matches[1]) fileName = matches[1].replace(/['"]/g, '');
+                    }
+
+                    // الحصول على البيانات كـ raw bytes بدل blob عادي
+                    const arrayBuffer = await response.arrayBuffer();
+
+                    // إنشاء Blob بنفس النوع الأصلي بدون أي تحويل
+                    const url = window.URL.createObjectURL(new Blob([arrayBuffer], { type: 'image/tiff' }));
+
+                    // إنشاء رابط التحميل
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = fileName;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+
+                    // تحرير الـ URL المؤقت
+                    window.URL.revokeObjectURL(url);
+
+                    addMessage('system', 'TIF download started...');
+                } catch (error) {
+                    console.error('Error downloading TIF:', error);
+                    addMessage('system', 'Error downloading TIF file. Please try again.');
+                }
+            });
+
+            // Download hydrological outputs ZIP
+            const downloadHydrologicalBtn = document.getElementById('downloadHydrologicalBtn');
+            if (downloadHydrologicalBtn) {
+                downloadHydrologicalBtn.addEventListener('click', async function () {
+                    try {
+                        const response = await fetch('http://127.0.0.1:8002/get_hydrological_outputs', {
+                            method: 'GET'
+                        });
+
+                        if (!response.ok) {
+                            throw new Error('Failed to fetch hydrological outputs');
+                        }
+
+                        const blob = await response.blob();
+                        const url = window.URL.createObjectURL(blob);
+
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = 'hydrological_outputs.zip'; // الاسم اللي هينزل بيه الملف
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+
+                        window.URL.revokeObjectURL(url); // تحرير الذاكرة
+
+                        addMessage('system', 'Hydrological outputs download started...');
+                    } catch (error) {
+                        console.error('Error downloading hydrological model:', error);
+                        addMessage('system', 'Error downloading hydrological outputs.');
+                    }
+                });
+            }
+
+
+
+            // Add message to chat
+            function addMessage(type, content) {
+                const chatContainer = document.getElementById('chatContainer'); // Re-fetch inside function to ensure it's current
+                if (!chatContainer) { // Check if chatContainer exists
+                    console.error('chatContainer not found!');
+                    return null; // Return null if container not found
+                }
+                const messageDiv = document.createElement('div');
+                let className = type === 'user' ? 'user-message' :
+                    type === 'assistant' ? 'assistant-message' :
+                        'system-message';
+                messageDiv.className = `${className} fade-in`;
+                messageDiv.style.padding = '1rem';
+                messageDiv.style.borderRadius = '0.5rem';
+                messageDiv.style.marginBottom = '1rem';
+
+                // Initial style for assistant message with animation
+                if (type === 'assistant') {
+                    messageDiv.style.backgroundColor = 'transparent'; // Make background transparent initially
+                    messageDiv.style.borderLeft = 'none'; // Remove left border initially
+                }
+
+                messageDiv.innerHTML = content;
+                chatContainer.appendChild(messageDiv);
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+                return messageDiv; // Return the created message div
+            }
+
+            // Get session ID
+            function getSessionId() {
+                let sessionId = localStorage.getItem('chat_session_id');
+                if (!sessionId) {
+                    sessionId = 'session_' + Date.now();
+                    localStorage.setItem('chat_session_id', sessionId);
+                }
+                return sessionId;
+            }
+
+            // Clear session
+            function clearSession() {
+                const sessionId = getSessionId();
+                const formData = new FormData();
+                formData.append('session_id', sessionId);
+                fetch('http://127.0.0.1:8002/clear_session', {
+                    method: 'POST',
+                    body: formData
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        console.log('Session cleared:', data);
+                    })
+                    .catch(error => {
+                        console.error('Error clearing session:', error);
+                    });
+            }
+
+            // Get last two messages
+            function getLastTwoMessages() {
+                const messages = chatContainer.querySelectorAll('.user-message, .assistant-message');
+                return Array.from(messages).slice(-2).map(msg => msg.textContent);
+            }
+
+            // Find indicator
+            function findIndicator(texts) {
+                const indicators = [
+                    'MNDWI', 'NDWI', 'NDVI', 'EVI', 'SAVI', 'GCI', 'ARVI', 'GNDVI', 'MSAVI',
+                    'OSAVI', 'NDRE', 'RECI', 'SIPI', 'CVI', 'VARI', 'GLI', 'AVI', 'LAI', 'MNDWI',
+                    'AWEI_nsh', 'AWEI_sh', 'WRI', 'NDBI', 'NDMI', 'COMPOSITE', 'hydrological model'
+                ];
+                for (let i = texts.length - 1; i >= 0; i--) {
+                    const textUpper = texts[i].toUpperCase();
+                    for (const indicator of indicators) {
+                        const regex = new RegExp(`\\b${indicator}\\b`, 'i');
+                        if (regex.test(texts[i])) {
+                            return indicator;
+                        }
+                    }
+                }
+                return null;
+            }
+
+            // Set processing state
+            function setProcessing(processing) {
+                console.log('setProcessing:', processing);
+                isProcessing = processing;
+                const sendButton = document.getElementById('sendBtn');
+                const stopButton = document.getElementById('stopBtn');
+                const messageInput = document.getElementById('messageInput');
+                const fileUploadButtonContainer = document.getElementById('fileUploadButtonContainer');
+
+                if (processing) {
+                    if (sendButton) sendButton.style.display = 'none';
+                    if (stopButton) stopButton.style.display = 'flex';
+                    if (messageInput) messageInput.disabled = true;
+                    if (fileUploadButtonContainer) fileUploadButtonContainer.style.pointerEvents = 'none';
+                } else {
+                    if (sendButton) sendButton.style.display = 'flex';
+                    if (stopButton) stopButton.style.display = 'none';
+                    if (messageInput) messageInput.disabled = false;
+                    if (fileUploadButtonContainer) {
+                        fileUploadButtonContainer.style.pointerEvents = 'auto';
+                        console.log('File upload button enabled.');
+                    }
+                    if (sendButton && messageInput) sendButton.disabled = messageInput.value.trim() === '' && (!document.getElementById('fileInput').files || document.getElementById('fileInput').files.length === 0);
+                }
+            }
+
+            // Send message
+            async function sendMessage() {
+                console.log('sendMessage started'); // Debugging start
+                console.log('sendMessage function called');
+                const message = messageInput.value.trim();
+                const imageInput = document.getElementById('fileInput');
+                const analysisImageContainer = document.getElementById('analysisImageContainer') || document.getElementById('analysisResult');
+                const downloadButton = document.getElementById('downloadBtn');
+                const analysisTitle = document.getElementById('analysisTitle');
+                const chatContainer = document.getElementById('chatContainer') || document.getElementById('response');
+
+                // Ensure chatContainer exists before adding messages
+                if (!chatContainer) {
+                    console.error('chatContainer not found in sendMessage!');
+                    return; // Exit function if chatContainer is null
+                }
+
+                if (!message && (!imageInput || !imageInput.files || imageInput.files.length === 0) || isProcessing) return;
+
+                setProcessing(true); // This now only handles button states and input disabled
+
+                // Add user message
+                if (message) {
+                    addMessage('user', message);
+                    messageInput.value = '';
+                }
+
+                // Add assistant message placeholder and hide it initially
+                const assistantMessageDiv = addMessage('assistant', '');
+                if (assistantMessageDiv) { // Ensure the message div was created successfully
+                    // Don't hide the message div initially, display loading animation inside
+                    const loadingTemplate = document.getElementById('inlineLoadingTemplate');
+                    if (loadingTemplate) {
+                        const loadingContent = loadingTemplate.content.cloneNode(true);
+                        assistantMessageDiv.appendChild(loadingContent);
+                        console.log('Inline loading animation added.');
+                    }
+                }
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+
+                // Find the indicator from the message history + current message
+                const textsToAnalyze = getLastTwoMessages();
+                if (message) textsToAnalyze.push(message);
+                const foundIndicator = findIndicator(textsToAnalyze);
+
+                const formData = new FormData();
+                formData.append('user_message', message || 'Analyze images');
+                if (foundIndicator) {
+                    formData.append('analysis_type', foundIndicator);
+                }
+                formData.append('session_id', getSessionId());
+
+                if (imageInput.files.length > 0) {
+                    for (let i = 0; i < imageInput.files.length; i++) {
+                        formData.append('images', imageInput.files[i]);
+                    }
+                }
+
+                try {
+                    const response = await fetch('http://127.0.0.1:8002/process_message', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        // Clear loading animation, set error style, and display error
+                        if (assistantMessageDiv) {
+                            assistantMessageDiv.innerHTML = ''; // Clear loading animation
+                            assistantMessageDiv.style.backgroundColor = 'transparent'; // Keep background transparent for error
+                            assistantMessageDiv.style.borderLeft = '4px solid #ef4444'; // Add red border for error
+                            assistantMessageDiv.innerHTML = `Error: ${errorData.error || `HTTP error! status: ${response.status}`}`;
+                        }
+                        console.error('Error:', errorData.error || `HTTP error! status: ${response.status}`);
+                        if (analysisImageContainer) analysisImageContainer.innerHTML = '<p class="no-analysis">No image available</p>';
+                        if (analysisTitle) analysisTitle.textContent = 'Analysis Result';
+                        if (downloadButton) downloadButton.style.display = 'none';
+                        if (downloadTifButton) downloadTifButton.style.display = 'none';
+                        if (deleteImageButton) deleteImageButton.style.display = 'none';
+                    } else {
+                        const data = await response.json();
+
+                        // Clear loading animation and apply standard assistant message style
+                        if (assistantMessageDiv) {
+                            assistantMessageDiv.innerHTML = ''; // Clear loading animation
+                            assistantMessageDiv.style.backgroundColor = 'rgba(20, 184, 166, 0.2)'; // Apply standard background
+                            assistantMessageDiv.style.borderLeft = '4px solid #14b8a6'; // Apply standard left border
+                        }
+
+                        // Handle image response
+                        const messageLower = (foundIndicator || message || '').toLowerCase();
+                        const indicators = {
+                            ndvi: { key: 'ndvi_image_base64', title: 'NDVI Result' },
+                            ndwi: { key: 'ndwi_image_base64', title: 'NDWI Result' },
+                            evi: { key: 'evi_image_base64', title: 'EVI Result' },
+                            savi: { key: 'savi_image_base64', title: 'SAVI Result' },
+                            gci: { key: 'gci_image_base64', title: 'GCI Result' },
+                            arvi: { key: 'arvi_image_base64', title: 'ARVI Result' },
+                            gndvi: { key: 'gndvi_image_base64', title: 'GNDVI Result' },
+                            msavi: { key: 'msavi_image_base64', title: 'MSAVI Result' },
+                            osavi: { key: 'osavi_image_base64', title: 'OSAVI Result' },
+                            ndre: { key: 'ndre_image_base64', title: 'NDRE Result' },
+                            reci: { key: 'reci_image_base64', title: 'RECI Result' },
+                            sipi: { key: 'sipi_image_base64', title: 'SIPI Result' },
+                            cvi: { key: 'cvi_image_base64', title: 'CVI Result' },
+                            vari: { key: 'vari_image_base64', title: 'VARI Result' },
+                            gli: { key: 'gli_image_base64', title: 'GLI Result' },
+                            avi: { key: 'avi_image_base64', title: 'AVI Result' },
+                            lai: { key: 'lai_image_base64', title: 'LAI Result' },
+                            mndwi: { key: 'mndwi_image_base64', title: 'MNDWI Result' },
+                            awei_nsh: { key: 'awei_nsh_image_base64', title: 'AWEI_nsh Result' },
+                            awei_sh: { key: 'awei_sh_image_base64', title: 'AWEI_sh Result' },
+                            wri: { key: 'wri_image_base64', title: 'WRI Result' },
+                            ndbi: { key: 'ndbi_image_base64', title: 'NDBI Result' },
+                            ndmi: { key: 'ndmi_image_base64', title: 'NDMI Result' },
+                            composite: { key: 'composite_image_base64', title: 'Composite Result' },
+                            'hydrological model': { key: 'geojson_data_string', title: 'Hydrological Model Result' }
+                        };
+
+                        let imageDisplayed = false;
+                        for (const [key, { key: imageKey, title }] of Object.entries(indicators)) {
+                            if (messageLower.includes(key.toLowerCase()) && data[imageKey]) {
+                                // Special handling for hydrological model (GeoJSON data)
+                                if (key.toLowerCase() === 'hydrological model' && data[imageKey]) {
+                                    // Store GeoJSON data globally for later use
+                                    try {
+                                        currentGeoJSONData = JSON.parse(data[imageKey]);
+                                        console.log('Hydrological GeoJSON data stored successfully');
+
+                                        // Update vector map with GeoJSON data, mark as hydrological
+                                        updateVectorMap(currentGeoJSONData, true);
+
+                                        // Show the hydrological button in the control panel
+                                        document.getElementById('hydrologicalBtn').style.display = 'flex';
+
+                                        // Do NOT show hydrological download buttons in analysis result section as per user request
+                                        // const downloadHydrologicalBtn = document.getElementById('downloadHydrologicalBtn');
+                                        // if (downloadHydrologicalBtn) {
+                                        //     downloadHydrologicalBtn.style.display = 'flex';
+                                        // }
+                                    } catch (error) {
+                                        console.error('Error parsing GeoJSON data:', error);
+                                        // Do not display error in image section
+                                    }
+                                } else {
+                                    // Regular image display for other analyses
+                                    if (analysisImageContainer) analysisImageContainer.innerHTML = `<img src="data:image/png;base64,${data[imageKey]}" alt="${title}" class="analysis-image">`;
+                                }
+
+                                if (analysisTitle) analysisTitle.textContent = title;
+                                if (downloadButton) {
+                                    downloadButton.style.display = 'flex';
+                                    downloadButton.href = `data:image/png;base64,${data[imageKey]}`;
+                                    downloadButton.download = `${key.toLowerCase()}_result.png`;
+                                    // Update button text to show the specific analysis type
+                                    const buttonText = downloadButton.querySelector('span');
+                                    if (buttonText) {
+                                        buttonText.textContent = `Download ${key.toUpperCase()} PNG`;
+                                    }
+                                }
+                                if (downloadTifButton) {
+                                    downloadTifButton.style.display = 'flex';
+                                    downloadTifButton.href = `data:image/tiff;base64,${data[imageKey]}`;
+                                    downloadTifButton.download = `${key.toLowerCase()}_result.tif`;
+                                    // Update button text to show the specific analysis type
+                                    const buttonText = downloadTifButton.querySelector('span');
+                                    if (buttonText) {
+                                        buttonText.textContent = `Download ${key.toUpperCase()} TIF`;
+                                    }
+                                }
+                                if (deleteImageButton) deleteImageButton.style.display = 'flex';
+                                imageDisplayed = true;
+                                setProcessing(false);
+                                break;
+                            }
+                        }
+
+                        // Handle typing animation for text response
+                        if (data.response) {
+                            const fullText = data.response;
+                            let currentIndex = 0;
+                            let currentText = '';
+                            console.log('assistantMessageDiv:', assistantMessageDiv);
+                            if (assistantMessageDiv && chatContainer) {
+                                typingInterval = setInterval(() => {
+                                    if (currentIndex < fullText.length) {
+                                        currentText += fullText[currentIndex];
+                                        if (assistantMessageDiv) assistantMessageDiv.textContent = currentText;
+                                        if (chatContainer) chatContainer.scrollTop = chatContainer.scrollHeight;
+                                        currentIndex++;
+                                    } else {
+                                        clearInterval(typingInterval);
+                                        typingInterval = null;
+                                        setProcessing(false); // Set processing to false here when typing is done
+                                    }
+                                }, 30);
+                            } else {
+                                setProcessing(false); // If message div wasn't created, stop processing anyway
+                            }
+                        } else if (!imageDisplayed) { // If no text response and no image displayed
+                            if (assistantMessageDiv) assistantMessageDiv.innerHTML = 'No response received.'; // Indicate no response
+                            setProcessing(false);
+                        }
+                        // If there's an image but no text, setProcessing is already false and animation cleared
+
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    // Clear loading animation, set error style, and display error
+                    if (assistantMessageDiv) {
+                        assistantMessageDiv.innerHTML = ''; // Clear loading animation
+                        assistantMessageDiv.style.backgroundColor = 'transparent'; // Keep background transparent for error
+                        assistantMessageDiv.style.borderLeft = '4px solid #ef4444'; // Add red border for error
+                        assistantMessageDiv.innerHTML = `Error: ${error.message}`;
+                    }
+                    setProcessing(false);
+                    if (analysisImageContainer) analysisImageContainer.innerHTML = '<p class="no-analysis">No image available</p>';
+                    if (analysisTitle) analysisTitle.textContent = 'Analysis Result';
+                    if (downloadButton) downloadButton.style.display = 'none';
+                    if (downloadTifButton) downloadTifButton.style.display = 'none';
+                    if (deleteImageButton) deleteImageButton.style.display = 'none';
+                } finally {
+                    console.log('finally block reached in sendMessage'); // Debugging finally
+                    // setProcessing(false); // Moved into the response handling for better control
+                }
+                console.log('sendMessage finished'); // Debugging end
+            }
+
+            // Initialize the app
+            messageInput.focus();
+            clearSession();
+
+            // Initialize vector map on page load
+            initializeVectorMap();
+
+            // Initialize toggle button state
+            updateToggleGeoJSONLayerBtn();
+
+            // Add window resize listener to handle map resizing
+            window.addEventListener('resize', function () {
+                if (vectorMap) {
+                    setTimeout(() => {
+                        vectorMap.invalidateSize();
+                    }, 100);
+                }
+            });
+
+            // Add hover effect for file upload button using JavaScript
+            if (fileUploadButtonContainer) {
+                fileUploadButtonContainer.addEventListener('mouseover', function () {
+                    this.style.boxShadow = '0px 0px 100px rgb(1, 235, 252) , inset 0px 0px 10px rgb(1, 235, 252),0px 0px 5px rgb(255, 255, 255)';
+                    this.style.border = '2px solid rgb(1, 235, 252)';
+                });
+
+                fileUploadButtonContainer.addEventListener('mouseout', function () {
+                    this.style.boxShadow = 'none';
+                    this.style.border = '2px solid rgb(1, 235, 252)'; // Keep the default border
+                });
+
+                // Add click listener to the styled file upload button
+                fileUploadButtonContainer.addEventListener('click', function () {
+                    console.log('Styled file upload button clicked'); // Debugging click
+                    selectFiles(); // Trigger the click on the hidden file input
+                });
+            }
+
+            // Add event listeners for GeoJSON upload functionality
+            const uploadGeoJSONBtn = document.getElementById('uploadGeoJSONBtn');
+            const downloadHydrologicalModelBtn = document.getElementById('downloadHydrologicalModelBtn');
+            const geojsonFileInput = document.getElementById('geojsonFileInput');
+
+            if (uploadGeoJSONBtn && geojsonFileInput) {
+                // Handle upload button click
+                uploadGeoJSONBtn.addEventListener('click', function () {
+                    geojsonFileInput.click();
+                });
+
+                // Handle file selection
+                geojsonFileInput.addEventListener('change', function (event) {
+                    const file = event.target.files[0];
+                    if (file && (file.type === 'application/json' || file.name.endsWith('.geojson'))) {
+                        const reader = new FileReader();
+                        reader.onload = function (e) {
+                            try {
+                                const geoJsonData = JSON.parse(e.target.result);
+
+                                // Validate GeoJSON structure
+                                if (!geoJsonData.type || !['FeatureCollection', 'Feature', 'GeometryCollection'].includes(geoJsonData.type)) {
+                                    throw new Error('Invalid GeoJSON format');
+                                }
+
+                                // Store the uploaded GeoJSON data globally
+                                currentGeoJSONData = geoJsonData;
+
+                                // Update the vector map with the uploaded data
+                                updateVectorMap(geoJsonData);
+
+                                // Initialize GeoJSON layer visibility state
+                                geoJSONLayerVisible = true;
+                                updateToggleGeoJSONLayerBtn();
+
+                                // Add success message to chat
+                                addMessage('system', `تم تحميل وعرض ملف GeoJSON بنجاح: ${file.name}`);
+
+                                // Show download button for the uploaded data
+                                const downloadBtn = document.getElementById('downloadBtn');
+                                if (downloadBtn) {
+                                    downloadBtn.style.display = 'flex';
+                                    downloadBtn.onclick = function () {
+                                        downloadGeoJSON();
+                                    };
+                                    const buttonText = downloadBtn.querySelector('span');
+                                    if (buttonText) {
+                                        buttonText.textContent = 'Download GeoJSON';
+                                    }
+                                }
+
+                                // Initialize GeoJSON layer visibility state
+                                geoJSONLayerVisible = true;
+                                updateToggleGeoJSONLayerBtn();
+
+                            } catch (error) {
+                                console.error('Error parsing GeoJSON:', error);
+                                addMessage('system', `خطأ في قراءة ملف GeoJSON: ${error.message}. تأكد من أن الملف صالح.`);
+                            }
+                        };
+                        reader.readAsText(file);
+                    } else {
+                        addMessage('system', 'يرجى اختيار ملف GeoJSON صالح (.geojson أو .json).');
+                    }
+                });
+            }
+
+            // Handle hydrological model download button
+            if (downloadHydrologicalModelBtn) {
+                downloadHydrologicalModelBtn.addEventListener('click', async function () {
+                    try {
+                        const response = await fetch('http://127.0.0.1:8002/get_hydrological_outputs');
+                        if (!response.ok) throw new Error('Failed to download hydrological outputs');
+                        const blob = await response.blob();
+                        const url = window.URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = 'hydrological_model.zip';
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        window.URL.revokeObjectURL(url);
+                        addMessage('system', 'Hydrological model download started...');
+                    } catch (error) {
+                        console.error('Error downloading hydrological model:', error);
+                        addMessage('system', 'Error downloading hydrological model. Please try again.');
+                    }
+                });
+            }
+
+            // Handle shapefile download button (commented out)
+            // This button is currently commented out and replaced by hydrological model download button
+            // if (downloadShapefileBtn) {
+            //     downloadShapefileBtn.addEventListener('click', function() {
+            //         downloadShapefile();
+            //     });
+            // }
+
+            // زر فتح الإديتور
+            document.getElementById('open-editor-btn').onclick = function () {
+                let analysisImg = document.querySelector('#analysisResult img');
+                if (analysisImg && analysisImg.src) {
+                    if (confirm('هل تريد نقل صورة التحليل إلى صفحة الإديتور للتعديل عليها؟\n\nسيتم فتح صفحة الإديتور في نافذة جديدة.')) {
+                        // Store the image data and analysis type
+                        localStorage.setItem('editorImage', analysisImg.src);
+
+                        // Try to detect analysis type from the image title or download button text
+                        const downloadBtn = document.getElementById('downloadBtn');
+                        let analysisType = 'Unknown';
+                        if (downloadBtn && downloadBtn.querySelector('span')) {
+                            const buttonText = downloadBtn.querySelector('span').textContent;
+                            const match = buttonText.match(/Download\s+(\w+)\s+PNG/);
+                            if (match) {
+                                analysisType = match[1];
+                            }
+                        }
+                        localStorage.setItem('editorAnalysisType', analysisType);
+
+                        // Open editor in new window
+                        const editorWindow = window.open('editor_merged.html', '_blank');
+                        if (editorWindow) {
+                            addMessage('system', `تم فتح الإديتور بنجاح! نوع التحليل: ${analysisType}`);
+                        } else {
+                            addMessage('system', 'خطأ: تم حظر النافذة المنبثقة. يرجى السماح بالنوافذ المنبثقة لهذا الموقع.');
+                        }
+                    }
+                } else {
+                    if (confirm('لا توجد صورة تحليل متاحة. هل تريد فتح الإديتور فارغاً لرفع صورة جديدة؟')) {
+                        localStorage.removeItem('editorImage');
+                        localStorage.removeItem('editorAnalysisType');
+                        const editorWindow = window.open('editor_merged.html', '_blank');
+                        if (editorWindow) {
+                            addMessage('system', 'تم فتح الإديتور فارغاً. يمكنك رفع صورة جديدة للتعديل.');
+                        } else {
+                            addMessage('system', 'خطأ: تم حظر النافذة المنبثقة. يرجى السماح بالنوافذ المنبثقة لهذا الموقع.');
+                        }
+                    }
+                }
+            };
+
+            // زر عرض خريطة التحليل الهيدرولوجي
+            document.getElementById('hydrologicalBtn').onclick = function () {
+                showHydrologicalMap();
+            };
+
+            // Initially hide the hydrological button
+            document.getElementById('hydrologicalBtn').style.display = 'none';
+
+            // Function to show hydrological map in popup
+            function showHydrologicalMap() {
+                // Check if we have hydrological data from previous analysis
+                if (!currentGeoJSONData) {
+                    addMessage('system', 'لا توجد بيانات تحليل هيدرولوجي متاحة. يرجى إجراء التحليل الهيدرولوجي أولاً من خلال المحادثة مع SIMBA.');
+                    return;
+                }
+
+                // Create modal overlay
+                const modal = document.createElement('div');
+                modal.id = 'hydrologicalMapModal';
+                modal.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0, 0, 0, 0.8);
+                    z-index: 10000;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    backdrop-filter: blur(5px);
+                `;
+
+                // Create modal content
+                const modalContent = document.createElement('div');
+                modalContent.style.cssText = `
+                    background: white;
+                    border-radius: 12px;
+                    width: 90%;
+                    height: 85%;
+                    max-width: 1200px;
+                    position: relative;
+                    overflow: hidden;
+                    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+                    animation: modalSlideIn 0.3s ease-out;
+                `;
+
+                // Add CSS animation
+                const style = document.createElement('style');
+                style.textContent = `
+                    @keyframes modalSlideIn {
+                        from {
+                            opacity: 0;
+                            transform: scale(0.8) translateY(-50px);
+                        }
+                        to {
+                            opacity: 1;
+                            transform: scale(1) translateY(0);
+                        }
+                    }
+                `;
+                document.head.appendChild(style);
+
+                // Create header
+                const header = document.createElement('div');
+                header.style.cssText = `
+                    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+                    color: white;
+                    padding: 15px 20px;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    font-weight: bold;
+                    font-size: 18px;
+                `;
+                header.innerHTML = `
+                    <span>🗺️ خريطة التحليل الهيدرولوجي - شبكة المجاري المائية</span>
+                    <button onclick="closeHydrologicalMap()" style="
+                        background: none;
+                        border: none;
+                        color: white;
+                        font-size: 24px;
+                        cursor: pointer;
+                        padding: 0;
+                        width: 30px;
+                        height: 30px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        border-radius: 50%;
+                        transition: background-color 0.3s;
+                    " onmouseover="this.style.backgroundColor='rgba(255,255,255,0.2)'" onmouseout="this.style.backgroundColor='transparent'">×</button>
+                `;
+
+                // Create map container
+                const mapContainer = document.createElement('div');
+                mapContainer.id = 'popupHydrologicalMap';
+                mapContainer.style.cssText = `
+                    width: 100%;
+                    height: calc(100% - 60px);
+                    position: relative;
+                `;
+
+                // Create control buttons
+                const controls = document.createElement('div');
+                controls.style.cssText = `
+                    position: absolute;
+                    bottom: 20px;
+                    right: 20px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                    z-index: 1000;
+                `;
+
+                controls.innerHTML = `
+                    <button onclick="downloadGeoJSON()" style="
+                        background: #4facfe;
+                        color: white;
+                        padding: 10px 15px;
+                        border: none;
+                        border-radius: 8px;
+                        cursor: pointer;
+                        font-weight: bold;
+                        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+                        transition: transform 0.2s;
+                    " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                        📥 تحميل GeoJSON
+                    </button>
+                    <button onclick="viewGeoJSONData()" style="
+                        background: #00f2fe;
+                        color: white;
+                        padding: 10px 15px;
+                        border: none;
+                        border-radius: 8px;
+                        cursor: pointer;
+                        font-weight: bold;
+                        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+                        transition: transform 0.2s;
+                    " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                        📊 عرض البيانات
+                    </button>
+                    <button onclick="resetMapView()" style="
+                        background: #ff6b6b;
+                        color: white;
+                        padding: 10px 15px;
+                        border: none;
+                        border-radius: 8px;
+                        cursor: pointer;
+                        font-weight: bold;
+                        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+                        transition: transform 0.2s;
+                    " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                        🔄 إعادة تعيين العرض
+                    </button>
+                `;
+
+                // Assemble modal
+                modalContent.appendChild(header);
+                modalContent.appendChild(mapContainer);
+                modalContent.appendChild(controls);
+                modal.appendChild(modalContent);
+                document.body.appendChild(modal);
+
+                // Initialize map after a short delay
+                setTimeout(() => {
+                    initializePopupHydrologicalMap();
+                }, 100);
+
+                // Close modal when clicking outside
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        closeHydrologicalMap();
+                    }
+                });
+
+                // Close modal with ESC key
+                document.addEventListener('keydown', function closeOnEsc(e) {
+                    if (e.key === 'Escape') {
+                        closeHydrologicalMap();
+                        document.removeEventListener('keydown', closeOnEsc);
+                    }
+                });
+            }
+
+            // Function to close hydrological map modal
+            function closeHydrologicalMap() {
+                const modal = document.getElementById('hydrologicalMapModal');
+                if (modal) {
+                    document.body.removeChild(modal);
+                }
+                // Destroy map instance if it exists
+                if (window.popupHydrologicalMap) {
+                    window.popupHydrologicalMap.remove();
+                    window.popupHydrologicalMap = null;
+                }
+            }
+
+            // Function to initialize popup hydrological map
+            function initializePopupHydrologicalMap() {
+                try {
+                    if (!currentGeoJSONData) {
+                        const mapContainer = document.getElementById('popupHydrologicalMap');
+                        if (mapContainer) {
+                            mapContainer.innerHTML = '<p style="color: red; text-align: center; padding: 20px;">لا توجد بيانات متاحة للعرض</p>';
+                        }
+                        return;
+                    }
+
+                    const mapContainer = document.getElementById('popupHydrologicalMap');
+                    if (!mapContainer) {
+                        console.error('Map container not found');
+                        return;
+                    }
+
+                    // Initialize Leaflet map
+                    window.popupHydrologicalMap = L.map('popupHydrologicalMap').setView([0, 0], 2);
+
+                    // Add OpenStreetMap tiles with enhanced styling
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap contributors',
+                        maxZoom: 18
+                    }).addTo(window.popupHydrologicalMap);
+
+                    // Add satellite imagery option
+                    const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                        attribution: '© Esri',
+                        maxZoom: 18
+                    });
+
+                    // Add layer control
+                    const baseMaps = {
+                        "الخريطة الأساسية": L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            attribution: '© OpenStreetMap contributors',
+                            maxZoom: 18
+                        }),
+                        "الصور الجوية": satelliteLayer
+                    };
+
+                    L.control.layers(baseMaps).addTo(window.popupHydrologicalMap);
+
+                    // Add GeoJSON layer with enhanced styling
+                    L.geoJSON(currentGeoJSONData, {
+                        style: function (feature) {
+                            // Different colors based on stream order
+                            const order = feature.properties.STRAHLER || 1;
+                            let color = '#0066cc';
+                            let weight = 2;
+
+                            if (order >= 4) {
+                                color = '#ff4444'; // Red for major streams
+                                weight = 4;
+                            } else if (order >= 3) {
+                                color = '#ff8800'; // Orange for medium streams
+                                weight = 3;
+                            } else if (order >= 2) {
+                                color = '#0066cc'; // Blue for minor streams
+                                weight = 2;
+                            } else {
+                                color = '#00cc66'; // Green for small streams
+                                weight = 1;
+                            }
+
+                            return {
+                                color: color,
+                                weight: weight,
+                                opacity: 0.8,
+                                fillOpacity: 0.3
+                            };
+                        },
+                        onEachFeature: function (feature, layer) {
+                            if (feature.properties) {
+                                const order = feature.properties.STRAHLER || 'غير محدد';
+                                const orderText = order >= 4 ? 'مجرى رئيسي' :
+                                    order >= 3 ? 'مجرى متوسط' :
+                                        order >= 2 ? 'مجرى فرعي' : 'مجرى صغير';
+
+                                layer.bindPopup(`
+                                    <div style="font-family: Arial, sans-serif; min-width: 250px;">
+                                        <h3 style="color: #0066cc; margin: 0 0 10px 0; border-bottom: 2px solid #0066cc; padding-bottom: 5px;">
+                                            🌊 شبكة المجاري المائية
+                                        </h3>
+                                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; margin: 10px 0;">
+                                            <p style="margin: 5px 0;"><strong>🔢 الترتيب:</strong> ${order}</p>
+                                            <p style="margin: 5px 0;"><strong>📊 النوع:</strong> ${orderText}</p>
+                                            <p style="margin: 5px 0;"><strong>🆔 المعرف:</strong> ${feature.properties.FID || 'غير محدد'}</p>
+                                        </div>
+                                        <div style="font-size: 12px; color: #666; margin-top: 10px;">
+                                            💡 الترتيب الأعلى يعني مجرى أكبر وأهمية أكبر
+                                        </div>
+                                    </div>
+                                `);
+                            }
+                        }
+                    }).addTo(window.popupHydrologicalMap);
+
+                    // Fit map to data bounds
+                    const bounds = L.geoJSON(currentGeoJSONData).getBounds();
+                    if (bounds.isValid()) {
+                        window.popupHydrologicalMap.fitBounds(bounds, { padding: [20, 20] });
+                    }
+
+                    // Add legend
+                    const legend = L.control({ position: 'bottomleft' });
+                    legend.onAdd = function (map) {
+                        const div = L.DomUtil.create('div', 'info legend');
+                        div.style.cssText = `
+                            background: white;
+                            padding: 10px;
+                            border-radius: 8px;
+                            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+                            font-family: Arial, sans-serif;
+                            font-size: 12px;
+                            min-width: 150px;
+                        `;
+
+                        div.innerHTML = `
+                            <h4 style="margin: 0 0 8px 0; color: #0066cc; border-bottom: 1px solid #ddd; padding-bottom: 5px;">
+                                🗺️ مفتاح الألوان
+                            </h4>
+                            <div style="margin: 5px 0;">
+                                <span style="display: inline-block; width: 20px; height: 3px; background: #ff4444; margin-right: 8px;"></span>
+                                مجرى رئيسي (ترتيب 4+)
+                            </div>
+                            <div style="margin: 5px 0;">
+                                <span style="display: inline-block; width: 20px; height: 3px; background: #ff8800; margin-right: 8px;"></span>
+                                مجرى متوسط (ترتيب 3)
+                            </div>
+                            <div style="margin: 5px 0;">
+                                <span style="display: inline-block; width: 20px; height: 2px; background: #0066cc; margin-right: 8px;"></span>
+                                مجرى فرعي (ترتيب 2)
+                            </div>
+                            <div style="margin: 5px 0;">
+                                <span style="display: inline-block; width: 20px; height: 1px; background: #00cc66; margin-right: 8px;"></span>
+                                مجرى صغير (ترتيب 1)
+                            </div>
+                        `;
+
+                        return div;
+                    };
+                    legend.addTo(window.popupHydrologicalMap);
+
+                    console.log('Popup hydrological map initialized successfully');
+
+                } catch (error) {
+                    console.error('Error initializing popup hydrological map:', error);
+                    const mapContainer = document.getElementById('popupHydrologicalMap');
+                    if (mapContainer) {
+                        mapContainer.innerHTML = '<p style="color: red; text-align: center; padding: 20px;">خطأ في تحميل الخريطة: ' + error.message + '</p>';
+                    }
+                }
+            }
+
+            // Function to reset map view
+            function resetMapView() {
+                if (window.popupHydrologicalMap && currentGeoJSONData) {
+                    const bounds = L.geoJSON(currentGeoJSONData).getBounds();
+                    if (bounds.isValid()) {
+                        window.popupHydrologicalMap.fitBounds(bounds, { padding: [20, 20] });
+                    }
+                }
+            }
+
+            // Make functions globally available
+            window.showHydrologicalMap = showHydrologicalMap;
+            window.closeHydrologicalMap = closeHydrologicalMap;
+            window.resetMapView = resetMapView;
+        });
+    </script>
+
+    <!-- Template for inline loading animation -->
+    <template id="inlineLoadingTemplate">
+        <div class="loader"></div>
+    </template>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+    <script>
+        // Global variables for hydrological analysis
+        let currentGeoJSONData = null;
+        let hydrologicalMap = null;
+        let vectorMap = null;
+
+        // Function to initialize the hydrological map (raster)
+        function initializeHydrologicalMap(geojsonString) {
+            try {
+                // Parse GeoJSON data
+                const geojsonData = JSON.parse(geojsonString);
+                currentGeoJSONData = geojsonData;
+
+                // Create map
+                const mapContainer = document.getElementById('hydrologicalMap');
+                if (!mapContainer) {
+                    console.error('Map container not found');
+                    return;
+                }
+
+                // Initialize Leaflet map
+                if (hydrologicalMap) {
+                    hydrologicalMap.remove();
+                    hydrologicalMap = null;
+                }
+                hydrologicalMap = L.map('hydrologicalMap').setView([0, 0], 2);
+
+                // Add OpenStreetMap tiles
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(hydrologicalMap);
+
+                // Add GeoJSON layer
+                L.geoJSON(geojsonData, {
+                    style: {
+                        color: '#0066cc',
+                        weight: 2,
+                        opacity: 0.8
+                    },
+                    onEachFeature: function (feature, layer) {
+                        if (feature.properties) {
+                            layer.bindPopup(`
+                                <strong>Stream Network</strong><br>
+                                Type: ${feature.properties.FID || 'Stream'}<br>
+                                Order: ${feature.properties.STRAHLER || 'N/A'}
+                            `);
+                        }
+                    }
+                }).addTo(hydrologicalMap);
+
+                // Fit map to data bounds
+                const bounds = L.geoJSON(geojsonData).getBounds();
+                if (bounds.isValid()) {
+                    hydrologicalMap.fitBounds(bounds);
+                }
+
+                console.log('Hydrological map initialized successfully');
+
+            } catch (error) {
+                console.error('Error initializing hydrological map:', error);
+                const mapContainer = document.getElementById('hydrologicalMap');
+                if (mapContainer) {
+                    mapContainer.innerHTML = '<p style="color: red; text-align: center; padding: 20px;">Error loading map: ' + error.message + '</p>';
+                }
+            }
+        }
+
+        // Function to initialize vector map (left side)
+        function initializeVectorMap() {
+            const vectorMapContainer = document.getElementById('vectorMap');
+            const noVectorDataDiv = document.getElementById('noVectorData');
+
+            if (!vectorMapContainer) {
+                console.error('Vector map container not found');
+                return;
+            }
+
+            // Clear any existing map
+            if (vectorMap) {
+                vectorMap.remove();
+            }
+
+            // Initialize Leaflet map
+            vectorMap = L.map('vectorMap', {
+                scrollWheelZoom: true,
+                doubleClickZoom: true,
+                boxZoom: true,
+                keyboard: true,
+                keyboardPanDelta: 80,
+                dragging: true,
+                tap: false, // Fix for touch devices to enable dragging
+                touchZoom: 'center',
+                inertia: true,
+                inertiaDeceleration: 2000,
+                inertiaMaxSpeed: 1500,
+                zoomAnimation: true,
+                fadeAnimation: true,
+                markerZoomAnimation: true
+            }).setView([20, 0], 2); // Better initial view
+
+            // Define base layers
+            const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 18
+            });
+
+            const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© Esri',
+                maxZoom: 18
+            });
+
+            const terrainLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© Esri',
+                maxZoom: 13
+            });
+
+            // Add default layer (OpenStreetMap)
+            osmLayer.addTo(vectorMap);
+
+            // Define base maps object for layer control
+            const baseMaps = {
+                "خريطة قياسية": osmLayer,
+                "صور جوية": satelliteLayer,
+                "خريطة تضاريس": terrainLayer
+            };
+
+            // Add layer control
+            L.control.layers(baseMaps, {}, {
+                position: 'topright',
+                collapsed: false // Keep control expanded
+            }).addTo(vectorMap);
+
+            // Add zoom control to top-left
+            L.control.zoom({
+                position: 'topleft'
+            }).addTo(vectorMap);
+
+            // Add reset view control
+            const resetControl = L.control({ position: 'topleft' });
+
+            resetControl.onAdd = function (map) {
+                const div = L.DomUtil.create('div', 'leaflet-control-reset');
+                div.style.cssText = `
+                    background: rgba(255, 255, 255, 0.9);
+                    border-radius: 4px;
+                    padding: 5px;
+                    margin-bottom: 5px;
+                    box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+                    cursor: pointer;
+                    width: 30px;
+                    height: 30px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 16px;
+                    transition: background 0.3s;
+                `;
+
+                div.innerHTML = '🔄';
+                div.title = 'إعادة تعيين العرض';
+
+                // Prevent map interactions
+                L.DomEvent.disableClickPropagation(div);
+                L.DomEvent.on(div, 'mousedown', L.DomEvent.stopPropagation);
+                L.DomEvent.on(div, 'touchstart', L.DomEvent.stopPropagation);
+
+                div.onmouseover = () => div.style.background = 'rgba(79, 172, 254, 0.9)';
+                div.onmouseout = () => div.style.background = 'rgba(255, 255, 255, 0.9)';
+
+                div.onclick = () => {
+                    if (currentGeoJSONData) {
+                        const bounds = L.geoJSON(currentGeoJSONData).getBounds();
+                        if (bounds.isValid()) {
+                            map.fitBounds(bounds, { padding: [20, 20] });
+                        }
+                    } else {
+                        map.setView([20, 0], 2);
+                    }
+                };
+
+                return div;
+            };
+
+            resetControl.addTo(vectorMap);
+
+            // Force map to resize after initialization
+            setTimeout(() => {
+                vectorMap.invalidateSize();
+            }, 100);
+
+            // Show no data message initially
+            if (noVectorDataDiv) {
+                noVectorDataDiv.style.display = 'flex';
+            }
+
+            console.log('Vector map initialized successfully with clean base maps');
+        }
+
+        // Global variables for GeoJSON layer management
+        let geoJSONLayerVisible = true;
+        let geoJSONLayer = null;
+
+        // Function to update vector map with GeoJSON data
+        function updateVectorMap(geojsonData, isHydrological = false) {
+            if (!vectorMap) {
+                initializeVectorMap();
+            }
+
+            if (!geojsonData) {
+                console.warn('No GeoJSON data provided for vector map');
+                return;
+            }
+
+            // Remove existing GeoJSON layer if any
+            if (geoJSONLayer) {
+                vectorMap.removeLayer(geoJSONLayer);
+                geoJSONLayer = null;
+            }
+
+            // Add GeoJSON layer with styling based on data type
+            geoJSONLayer = L.geoJSON(geojsonData, {
+                style: function (feature) {
+                    if (isHydrological) {
+                        const order = feature.properties.STRAHLER || 1;
+                        let color = '#0066cc';
+                        let weight = 2;
+
+                        if (order >= 4) {
+                            color = '#ff4444';
+                            weight = 4;
+                        } else if (order >= 3) {
+                            color = '#ff8800';
+                            weight = 3;
+                        } else if (order >= 2) {
+                            color = '#0066cc';
+                            weight = 2;
+                        } else {
+                            color = '#00cc66';
+                            weight = 1;
+                        }
+
+                        return {
+                            color: color,
+                            weight: weight,
+                            opacity: 0.8,
+                            fillOpacity: 0.3
+                        };
+                    } else {
+                        const geometryType = feature.geometry.type;
+                        let color = '#3388ff';
+                        let weight = 2;
+                        let fillOpacity = 0.2;
+
+                        switch (geometryType) {
+                            case 'Point':
+                                color = '#ff4444';
+                                weight = 8;
+                                fillOpacity = 0.8;
+                                break;
+                            case 'LineString':
+                            case 'MultiLineString':
+                                color = '#4facfe';
+                                weight = 3;
+                                fillOpacity = 0;
+                                break;
+                            case 'Polygon':
+                            case 'MultiPolygon':
+                                color = '#00cc66';
+                                weight = 2;
+                                fillOpacity = 0.3;
+                                break;
+                            default:
+                                color = '#3388ff';
+                                weight = 2;
+                                fillOpacity = 0.2;
+                        }
+
+                        return {
+                            color: color,
+                            weight: weight,
+                            opacity: 0.8,
+                            fillOpacity: fillOpacity
+                        };
+                    }
+                },
+                onEachFeature: function (feature, layer) {
+                    if (feature.properties) {
+                        if (isHydrological) {
+                            const order = feature.properties.STRAHLER || 'غير محدد';
+                            const orderText = order >= 4 ? 'مجرى رئيسي' :
+                                order >= 3 ? 'مجرى متوسط' :
+                                    order >= 2 ? 'مجرى فرعي' : 'مجرى صغير';
+
+                            layer.bindPopup(`
+                                <div style="font-family: Arial, sans-serif; min-width: 250px;">
+                                    <h3 style="color: #0066cc; margin: 0 0 10px 0; border-bottom: 2px solid #0066cc; padding-bottom: 5px;">
+                                        🌊 شبكة المجاري المائية
+                                    </h3>
+                                    <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; margin: 10px 0;">
+                                        <p style="margin: 5px 0;"><strong>🔢 الترتيب:</strong> ${order}</p>
+                                        <p style="margin: 5px 0;"><strong>📊 النوع:</strong> ${orderText}</p>
+                                        <p style="margin: 5px 0;"><strong>🆔 المعرف:</strong> ${feature.properties.FID || 'غير محدد'}</p>
+                                    </div>
+                                    <div style="font-size: 12px; color: #666; margin-top: 10px;">
+                                        💡 الترتيب الأعلى يعني مجرى أكبر وأهمية أكبر
+                                    </div>
+                                </div>
+                            `);
+                        } else {
+                            let popupContent = `
+                                <div style="font-family: Arial, sans-serif; min-width: 200px;">
+                                    <h3 style="color: #4facfe; margin: 0 0 10px 0; border-bottom: 2px solid #4facfe; padding-bottom: 5px;">
+                                        📍 بيانات جيومكانية
+                                    </h3>
+                                    <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; margin: 10px 0;">
+                            `;
+
+                            popupContent += `<p style="margin: 5px 0;"><strong>📐 النوع:</strong> ${feature.geometry.type}</p>`;
+
+                            const properties = Object.keys(feature.properties);
+                            if (properties.length > 0) {
+                                properties.slice(0, 10).forEach(prop => {
+                                    const value = feature.properties[prop];
+                                    const displayValue = typeof value === 'object' ? JSON.stringify(value).substring(0, 50) + '...' : String(value).substring(0, 50);
+                                    popupContent += `<p style="margin: 3px 0;"><strong>${prop}:</strong> ${displayValue}</p>`;
+                                });
+
+                                if (properties.length > 10) {
+                                    popupContent += `<p style="margin: 5px 0; font-style: italic;">... و ${properties.length - 10} خاصية أخرى</p>`;
+                                }
+                            } else {
+                                popupContent += `<p style="margin: 5px 0; font-style: italic;">لا توجد خصائص إضافية</p>`;
+                            }
+
+                            popupContent += `
+                                    </div>
+                                    <div style="font-size: 12px; color: #666; margin-top: 10px;">
+                                        💡 انقر لعرض التفاصيل الكاملة
+                                    </div>
+                                </div>
+                            `;
+
+                            layer.bindPopup(popupContent);
+                        }
+                    } else {
+                        layer.bindPopup(`
+                            <div style="font-family: Arial, sans-serif;">
+                                <h3 style="color: #4facfe; margin: 0 0 10px 0;">
+                                    📍 عنصر جيومكاني
+                                </h3>
+                                <p style="margin: 5px 0;">نوع الشكل: ${feature.geometry.type}</p>
+                            </div>
+                        `);
+                    }
+                },
+                pointToLayer: function (feature, latlng) {
+                    if (isHydrological) {
+                        return L.circleMarker(latlng, {
+                            radius: 6,
+                            fillColor: '#ff4444',
+                            color: '#fff',
+                            weight: 2,
+                            opacity: 1,
+                            fillOpacity: 0.8
+                        });
+                    } else {
+                        return L.circleMarker(latlng, {
+                            radius: 8,
+                            fillColor: '#3388ff',
+                            color: '#fff',
+                            weight: 2,
+                            opacity: 1,
+                            fillOpacity: 0.8
+                        });
+                    }
+                }
+            }).addTo(vectorMap);
+
+            // Fit map to data bounds
+            const bounds = L.geoJSON(geojsonData).getBounds();
+            if (bounds.isValid()) {
+                vectorMap.fitBounds(bounds, { padding: [20, 20] });
+            }
+
+            // Force map to resize after adding data
+            setTimeout(() => {
+                vectorMap.invalidateSize();
+            }, 200);
+
+            // Hide no data message
+            const noVectorDataDiv = document.getElementById('noVectorData');
+            if (noVectorDataDiv) {
+                noVectorDataDiv.style.display = 'none';
+            }
+        }
+
+        // Function to update toggle button appearance
+        function updateToggleGeoJSONLayerBtn() {
+            const btn = document.getElementById('toggleGeoJSONLayerBtn');
+            if (!btn) return;
+            if (geoJSONLayerVisible) {
+                btn.style.background = 'rgba(79, 172, 254, 0.3)';
+                btn.title = 'إخفاء طبقة GeoJSON';
+            } else {
+                btn.style.background = 'rgba(79, 172, 254, 0.1)';
+                btn.title = 'إظهار طبقة GeoJSON';
+            }
+        }
+
+        // Toggle GeoJSON layer visibility
+        document.getElementById('toggleGeoJSONLayerBtn').addEventListener('click', function () {
+            if (!geoJSONLayer) return;
+            if (geoJSONLayerVisible) {
+                vectorMap.removeLayer(geoJSONLayer);
+                geoJSONLayerVisible = false;
+            } else {
+                geoJSONLayer.addTo(vectorMap);
+                geoJSONLayerVisible = true;
+            }
+            updateToggleGeoJSONLayerBtn();
+        });
+
+
+        // Function to download GeoJSON data
+        function downloadGeoJSON() {
+            if (!currentGeoJSONData) {
+                alert('No GeoJSON data available for download');
+                return;
+            }
+            const dataStr = JSON.stringify(currentGeoJSONData, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'hydrological_stream_network.geojson';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        // Function to download Shapefile data
+        function downloadShapefile() {
+            if (!currentGeoJSONData) {
+                alert('لا توجد بيانات متاحة للتحميل كملف شيب');
+                return;
+            }
+
+            // Convert GeoJSON to Shapefile format
+            try {
+                // For now, we'll create a simple shapefile structure
+                // In a real implementation, you would use a library like shapefile-js
+                const features = currentGeoJSONData.features || [currentGeoJSONData];
+
+                // Create a simple text representation of the shapefile data
+                let shapefileContent = '# Shapefile Export from SIMBA\n';
+                shapefileContent += '# Generated: ' + new Date().toISOString() + '\n\n';
+
+                features.forEach((feature, index) => {
+                    shapefileContent += `Feature ${index + 1}:\n`;
+                    shapefileContent += `Type: ${feature.geometry.type}\n`;
+
+                    if (feature.properties) {
+                        shapefileContent += 'Properties:\n';
+                        Object.keys(feature.properties).forEach(key => {
+                            shapefileContent += `  ${key}: ${feature.properties[key]}\n`;
+                        });
+                    }
+
+                    if (feature.geometry.coordinates) {
+                        shapefileContent += 'Coordinates:\n';
+                        if (feature.geometry.type === 'Point') {
+                            shapefileContent += `  ${feature.geometry.coordinates.join(', ')}\n`;
+                        } else if (feature.geometry.type === 'LineString') {
+                            feature.geometry.coordinates.forEach((coord, i) => {
+                                shapefileContent += `  Point ${i + 1}: ${coord.join(', ')}\n`;
+                            });
+                        } else if (feature.geometry.type === 'Polygon') {
+                            feature.geometry.coordinates.forEach((ring, ringIndex) => {
+                                shapefileContent += `  Ring ${ringIndex + 1}:\n`;
+                                ring.forEach((coord, i) => {
+                                    shapefileContent += `    Point ${i + 1}: ${coord.join(', ')}\n`;
+                                });
+                            });
+                        }
+                    }
+                    shapefileContent += '\n';
+                });
+
+                // Create blob and download
+                const blob = new Blob([shapefileContent], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'hydrological_stream_network.txt'; // Using .txt for now since we can't create actual shapefiles in browser
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                addMessage('system', 'تم تحميل ملف الشيب بنجاح (كملف نصي)');
+
+            } catch (error) {
+                console.error('Error creating shapefile:', error);
+                addMessage('system', 'خطأ في إنشاء ملف الشيب: ' + error.message);
+            }
+        }
+
+        // Function to view GeoJSON data in a modal
+        function viewGeoJSONData() {
+            if (currentGeoJSONData) {
+                const dataStr = JSON.stringify(currentGeoJSONData, null, 2);
+                const modal = document.createElement('div');
+                modal.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0,0,0,0.8);
+                    z-index: 10000;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                `;
+
+                const modalContent = document.createElement('div');
+                modalContent.style.cssText = `
+                    background: white;
+                    padding: 20px;
+                    border-radius: 8px;
+                    max-width: 80%;
+                    max-height: 80%;
+                    overflow: auto;
+                    position: relative;
+                `;
+
+                const closeButton = document.createElement('button');
+                closeButton.textContent = '×';
+                closeButton.style.cssText = `
+                    position: absolute;
+                    top: 10px;
+                    right: 15px;
+                    background: none;
+                    border: none;
+                    font-size: 24px;
+                    cursor: pointer;
+                    color: #666;
+                `;
+                closeButton.onclick = () => document.body.removeChild(modal);
+
+                const pre = document.createElement('pre');
+                pre.style.cssText = `
+                    font-family: monospace;
+                    font-size: 12px;
+                    white-space: pre-wrap;
+                    word-wrap: break-word;
+                    margin: 0;
+                    padding-top: 20px;
+                `;
+                pre.textContent = dataStr;
+
+                modalContent.appendChild(closeButton);
+                modalContent.appendChild(pre);
+                modal.appendChild(modalContent);
+                document.body.appendChild(modal);
+
+                // Close modal when clicking outside
+                modal.onclick = (e) => {
+                    if (e.target === modal) {
+                        document.body.removeChild(modal);
+                    }
+                };
+
+                // Close modal with ESC key
+                document.addEventListener('keydown', function closeOnEsc(e) {
+                    if (e.key === 'Escape') {
+                        document.body.removeChild(modal);
+                        document.removeEventListener('keydown', closeOnEsc);
+                    }
+                });
+            } else {
+                alert('No GeoJSON data available to view');
+            }
+        }
+
+        // Global variable for fullscreen map
+        let fullscreenMap = null;
+        let isFullscreenActive = false;
+
+        // Function to toggle fullscreen map
+        function toggleFullscreen() {
+            const overlay = document.getElementById('fullscreenOverlay');
+            const fullscreenBtn = document.getElementById('fullscreenBtn');
+            const icon = fullscreenBtn.querySelector('i');
+
+            if (!isFullscreenActive) {
+                // Enter fullscreen mode
+                overlay.classList.add('active');
+                document.body.style.overflow = 'hidden';
+
+                // Initialize fullscreen map
+                initializeFullscreenMap();
+
+                // Update button appearance
+                fullscreenBtn.classList.add('fullscreen-btn-active');
+                icon.classList.remove('fa-expand');
+                icon.classList.add('fa-compress');
+                fullscreenBtn.title = 'تصغير الخريطة';
+
+                isFullscreenActive = true;
+
+                // Add ESC key listener
+                document.addEventListener('keydown', handleFullscreenEsc);
+
+            } else {
+                // Exit fullscreen mode
+                overlay.classList.remove('active');
+                document.body.style.overflow = '';
+
+                // Destroy fullscreen map
+                if (fullscreenMap) {
+                    fullscreenMap.remove();
+                    fullscreenMap = null;
+                }
+
+                // Update button appearance
+                fullscreenBtn.classList.remove('fullscreen-btn-active');
+                icon.classList.remove('fa-compress');
+                icon.classList.add('fa-expand');
+                fullscreenBtn.title = 'تكبير الخريطة';
+
+                isFullscreenActive = false;
+
+                // Remove ESC key listener
+                document.removeEventListener('keydown', handleFullscreenEsc);
+            }
+        }
+
+        // Function to handle ESC key in fullscreen
+        function handleFullscreenEsc(e) {
+            if (e.key === 'Escape' && isFullscreenActive) {
+                toggleFullscreen();
+            }
+        }
+
+        // Function to initialize fullscreen map
+        function initializeFullscreenMap() {
+            const fullscreenMapContainer = document.getElementById('fullscreenMap');
+
+            if (!fullscreenMapContainer) {
+                console.error('Fullscreen map container not found');
+                return;
+            }
+
+            // Clear any existing map
+            if (fullscreenMap) {
+                fullscreenMap.remove();
+                fullscreenMap = null;
+            }
+
+            // Initialize new map
+            fullscreenMap = L.map('fullscreenMap', {
+                scrollWheelZoom: true,
+                doubleClickZoom: true,
+                boxZoom: true,
+                keyboard: true,
+                keyboardPanDelta: 80,
+                dragging: true,
+                tap: false,
+                touchZoom: 'center',
+                inertia: true,
+                inertiaDeceleration: 2000,
+                inertiaMaxSpeed: 1500,
+                zoomAnimation: true,
+                fadeAnimation: true,
+                markerZoomAnimation: true
+            });
+
+            // Copy the same base layers as the original vector map
+            const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 18
+            });
+
+            const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© Esri',
+                maxZoom: 18
+            });
+
+            const terrainLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© Esri',
+                maxZoom: 13
+            });
+
+            // Add default layer
+            osmLayer.addTo(fullscreenMap);
+
+            // Define base maps for layer control
+            const baseMaps = {
+                "خريطة قياسية": osmLayer,
+                "صور جوية": satelliteLayer,
+                "خريطة تضاريس": terrainLayer
+            };
+
+            // Add layer control
+            L.control.layers(baseMaps, {}, {
+                position: 'topright',
+                collapsed: false
+            }).addTo(fullscreenMap);
+
+            // Add zoom control
+            L.control.zoom({
+                position: 'topleft'
+            }).addTo(fullscreenMap);
+
+            // Add reset view control
+            const resetControl = L.control({ position: 'topleft' });
+            resetControl.onAdd = function (map) {
+                const div = L.DomUtil.create('div', 'leaflet-control-reset');
+                div.style.cssText = `
+                    background: rgba(255, 255, 255, 0.9);
+                    border-radius: 4px;
+                    padding: 5px;
+                    margin-bottom: 5px;
+                    box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+                    cursor: pointer;
+                    width: 30px;
+                    height: 30px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 16px;
+                    transition: background 0.3s;
+                `;
+
+                div.innerHTML = '🔄';
+                div.title = 'إعادة تعيين العرض';
+
+                L.DomEvent.disableClickPropagation(div);
+                L.DomEvent.on(div, 'mousedown', L.DomEvent.stopPropagation);
+                L.DomEvent.on(div, 'touchstart', L.DomEvent.stopPropagation);
+
+                div.onmouseover = () => div.style.background = 'rgba(79, 172, 254, 0.9)';
+                div.onmouseout = () => div.style.background = 'rgba(255, 255, 255, 0.9)';
+
+                div.onclick = () => {
+                    if (currentGeoJSONData) {
+                        const bounds = L.geoJSON(currentGeoJSONData).getBounds();
+                        if (bounds.isValid()) {
+                            map.fitBounds(bounds, { padding: [20, 20] });
+                        }
+                    } else {
+                        map.setView([20, 0], 2);
+                    }
+                };
+
+                return div;
+            };
+            resetControl.addTo(fullscreenMap);
+
+            // Copy GeoJSON data if available
+            if (currentGeoJSONData) {
+                L.geoJSON(currentGeoJSONData, {
+                    style: function (feature) {
+                        const order = feature.properties.STRAHLER || 1;
+                        let color = '#0066cc';
+                        let weight = 2;
+
+                        if (order >= 4) {
+                            color = '#ff4444';
+                            weight = 4;
+                        } else if (order >= 3) {
+                            color = '#ff8800';
+                            weight = 3;
+                        } else if (order >= 2) {
+                            color = '#0066cc';
+                            weight = 2;
+                        } else {
+                            color = '#00cc66';
+                            weight = 1;
+                        }
+
+                        return {
+                            color: color,
+                            weight: weight,
+                            opacity: 0.8,
+                            fillOpacity: 0.3
+                        };
+                    },
+                    onEachFeature: function (feature, layer) {
+                        if (feature.properties) {
+                            const order = feature.properties.STRAHLER || 'غير محدد';
+                            const orderText = order >= 4 ? 'مجرى رئيسي' :
+                                order >= 3 ? 'مجرى متوسط' :
+                                    order >= 2 ? 'مجرى فرعي' : 'مجرى صغير';
+
+                            layer.bindPopup(`
+                                <div style="font-family: Arial, sans-serif; min-width: 250px;">
+                                    <h3 style="color: #0066cc; margin: 0 0 10px 0; border-bottom: 2px solid #0066cc; padding-bottom: 5px;">
+                                        🌊 شبكة المجاري المائية
+                                    </h3>
+                                    <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; margin: 10px 0;">
+                                        <p style="margin: 5px 0;"><strong>🔢 الترتيب:</strong> ${order}</p>
+                                        <p style="margin: 5px 0;"><strong>📊 النوع:</strong> ${orderText}</p>
+                                        <p style="margin: 5px 0;"><strong>🆔 المعرف:</strong> ${feature.properties.FID || 'غير محدد'}</p>
+                                    </div>
+                                    <div style="font-size: 12px; color: #666; margin-top: 10px;">
+                                        💡 الترتيب الأعلى يعني مجرى أكبر وأهمية أكبر
+                                    </div>
+                                </div>
+                            `);
+                        }
+                    }
+                }).addTo(fullscreenMap);
+
+                // Fit to data bounds
+                const bounds = L.geoJSON(currentGeoJSONData).getBounds();
+                if (bounds.isValid()) {
+                    fullscreenMap.fitBounds(bounds, { padding: [20, 20] });
+                }
+            } else {
+                // Set default view if no data
+                fullscreenMap.setView([20, 0], 2);
+            }
+
+            // Force map to resize after initialization
+            setTimeout(() => {
+                fullscreenMap.invalidateSize();
+            }, 100);
+
+            console.log('Fullscreen map initialized successfully');
+        }
+    </script>
+</body>
+
+</html>

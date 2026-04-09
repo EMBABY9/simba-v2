@@ -1,0 +1,52 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "نهر النيل",
+        "type": "river",
+        "length": 6650
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [30.0, 31.0],
+          [30.5, 31.2],
+          [31.0, 31.5],
+          [31.5, 32.0]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "بحيرة ناصر",
+        "type": "lake",
+        "area": 5200
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [32.5, 23.5],
+          [33.0, 23.5],
+          [33.0, 24.0],
+          [32.5, 24.0],
+          [32.5, 23.5]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "القاهرة",
+        "type": "city",
+        "population": 9500000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [31.2357, 30.0444]
+      }
+    }
+  ]
+}

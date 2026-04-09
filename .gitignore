@@ -1,0 +1,14 @@
+__pycache__/
+*.log
+*.tif
+*.ovr
+*.xml
+*.pdf
+WhiteboxTools_win_amd64/
+dem_file/
+classification_tif_results/
+hy_output/
+tif_results/
+moho/
+*.exe
+.env

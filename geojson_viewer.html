@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>عرض بيانات GeoJSON على خريطة أساسية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        .leaflet-container {
+            height: 500px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div class="container mx-auto p-4">
+        <h1 class="text-3xl font-bold text-center mb-6 text-blue-600">عرض بيانات GeoJSON على خريطة</h1>
+
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <label for="fileUpload" class="block text-lg font-medium mb-2">اختر ملف GeoJSON للرفع:</label>
+            <input type="file" id="fileUpload" accept=".geojson,.json" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+            <p class="text-sm text-gray-600 mt-2">تحميل ملف GeoJSON الخاص بك وعرضه على الخريطة الأساسية (OpenStreetMap).</p>
+        </div>
+
+        <div id="map" class="rounded-lg shadow-lg overflow-hidden"></div>
+
+        <div class="mt-6 text-center">
+            <p class="text-sm text-gray-500">استخدم هذا الموقع لعرض بيانات جيومكانية على خريطة تفاعلية. البيانات يتم معالجتها محليًا في المتصفح فقط.</p>
+        </div>
+    </div>
+
+    <script>
+        // تهيئة الخريطة مع مركز افتراضي (القاهرة كمثال)
+        const map = L.map('map').setView([30.0444, 31.2357], 10);
+
+        // إضافة طبقة الخريطة الأساسية من OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // متغير للطبقات المعروضة
+        let currentLayer = null;
+
+        // معالج حدث رفع الملف
+        document.getElementById('fileUpload').addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (file && (file.type === 'application/json' || file.name.endsWith('.geojson'))) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const geoJsonData = JSON.parse(e.target.result);
+
+                        // إزالة الطبقة السابقة إذا كانت موجودة
+                        if (currentLayer) {
+                            map.removeLayer(currentLayer);
+                        }
+
+                        // إضافة البيانات إلى الخريطة
+                        currentLayer = L.geoJSON(geoJsonData, {
+                            style: function (feature) {
+                                return { color: '#3388ff', weight: 2 }; // تخصيص الأنماط
+                            },
+                            onEachFeature: function (feature, layer) {
+                                if (feature.properties && feature.properties.name) {
+                                    layer.bindPopup('<b>' + feature.properties.name + '</b>');
+                                } else {
+                                    layer.bindPopup('بيانات جيومكانية');
+                                }
+                            }
+                        }).addTo(map);
+
+                        // تركيز العرض على البيانات
+                        map.fitBounds(currentLayer.getBounds());
+
+                        alert('تم تحميل وعرض البيانات بنجاح!');
+                    } catch (error) {
+                        alert('خطأ في قراءة الملف: تأكد من أن الملف هو ملف GeoJSON صالح.');
+                        console.error(error);
+                    }
+                };
+                reader.readAsText(file);
+            } else {
+                alert('يرجى اختيار ملف GeoJSON صالح.');
+            }
+        });
+    </script>
+</body>
+</html>
